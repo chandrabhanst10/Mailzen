@@ -283,7 +283,7 @@ describe('preview, send, worker, quota', () => {
     const { app, auth, templateId, worker, relay } = await setup();
     const res = await request(app).post(`/v1/templates/${templateId}/test`).set(auth);
     expect(res.status).toBe(202);
-    const send = await Send.findById(str(res.body, 'sendId'));
+    const send = await Send.findById(str(res.body, 'id'));
     expect(send?.hrEmail).toBe(FAKE_SENDER);
     expect(send?.company).toBe('Test Company');
     expect(send?.subject).toBe('Application at Test Company');

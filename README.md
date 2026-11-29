@@ -5,7 +5,7 @@ An iOS app (run through **Expo Go**) for sending job applications from **your ow
 Enter an HR email, a company name and a designation. The app picks that designation's template (subject, body and resume PDF), fills in `{{company}}`, shows a preview, and sends it from your Gmail with the resume attached. Every send is kept in a permanent **Sent report**.
 
 - **Backend:** Node.js 22 + Express 5 + TypeScript on Render (free), MongoDB Atlas M0, Cloudinary (private resume PDFs).
-- **Mail:** Render's free tier blocks SMTP, so mail goes through a **Google Apps Script web app** (`apps-script/Code.gs`) that calls `GmailApp.sendEmail` as you. Sent mails appear in your Gmail **Sent** folder.
+- **Mail:** Render's free tier blocks outbound SMTP (ports 25/465/587), so nodemailer/SMTP can't be used there; mail goes through a **Google Apps Script web app** (`apps-script/Code.gs`) that calls `GmailApp.sendEmail` as you. Sent mails appear in your Gmail **Sent** folder.
 - **Mobile:** Expo SDK 58, Expo Router, React Query, one **axios** instance for every API call (token, refresh, retry), **react-hook-form + zod** for every form (`mobile/src/validation/forms.ts`), SecureStore (Keychain), Face ID / passcode app lock.
 - **Cost:** ₹0. Every service runs on its free tier.
 
@@ -77,6 +77,15 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test` (uses an in-memory Mongo
 API reference: [`backend/openapi.yaml`](backend/openapi.yaml).
 
 For local live tests, use a separate database name in `MONGODB_URI` (`…mongodb.net/job_mailer_dev?...`) so production data is never touched.
+
+**Whole-app live test** (real Cloudinary and Gmail relay; sends 2 emails, only to `LIVE_TEST_RECIPIENT`, then deletes its own account and files):
+
+```bash
+npm run dev                                                  # terminal 1
+node --env-file=.env test/live/whole-app.e2e.mjs            # terminal 2
+```
+
+Open gaps and what was verified: [`docs/GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md).
 
 ### Deploy to Render (free)
 

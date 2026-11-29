@@ -24,6 +24,8 @@ export const envSchema = z.object({
   APPS_SCRIPT_URL: optionalString,
   APPS_SCRIPT_SECRET: optionalString,
   SENTRY_DSN: optionalString,
+  // The logger reads it at startup (before this parse), so it is only documented and checked here.
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   SEED_USER_EMAIL: optionalString,
   SEED_USER_PASSWORD: optionalString,
   LIVE_TEST_RECIPIENT: optionalString,
@@ -55,9 +57,4 @@ let cached: Env | undefined;
 export function getEnv(): Env {
   cached ??= parseEnv(process.env);
   return cached;
-}
-
-/** Test helper: forget the cached env so the next getEnv() re-reads process.env. */
-export function resetEnvCache(): void {
-  cached = undefined;
 }

@@ -1,4 +1,3 @@
-import type { RequestHandler } from 'express';
 import type { z } from 'zod';
 import { AppError } from '../utils/errors.js';
 
@@ -15,12 +14,4 @@ export function parseOrThrow<S extends z.ZodType>(schema: S, value: unknown): z.
   const result = schema.safeParse(value);
   if (!result.success) throw toAppError(result.error);
   return result.data;
-}
-
-/** Validates req.body and stores the parsed value in res.locals.body. */
-export function validateBody(schema: z.ZodType): RequestHandler {
-  return (req, res, next) => {
-    res.locals.body = parseOrThrow(schema, req.body ?? {});
-    next();
-  };
 }

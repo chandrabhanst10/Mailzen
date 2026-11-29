@@ -12,6 +12,8 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 import { useDesignations, useMailConnection, useTemplates } from '@/api/hooks';
+import { errorMessage } from '@/api/errors';
+import { Banner } from '@/components/Banner';
 import { useAuth } from '@/lib/auth';
 import { useLock } from '@/lib/lock';
 import { colors, type } from '@/theme/tokens';
@@ -52,6 +54,20 @@ export default function SettingsScreen() {
           </AppText>
         ) : null}
       </View>
+
+      {(connection.error ?? designations.error ?? templates.error) ? (
+        <Banner
+          tone="danger"
+          title="Could not load settings"
+          message={errorMessage(connection.error ?? designations.error ?? templates.error)}
+          actionLabel="Try again"
+          onAction={() => {
+            void connection.refetch();
+            void designations.refetch();
+            void templates.refetch();
+          }}
+        />
+      ) : null}
 
       <View>
         <SectionHeader title="Mail sending" />

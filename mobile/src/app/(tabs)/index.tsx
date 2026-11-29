@@ -13,6 +13,7 @@ import { Select } from '@/components/Select';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { TextField } from '@/components/TextField';
 import { useDesignations, useMailConnection, useQuota, useTemplates } from '@/api/hooks';
+import { errorMessage } from '@/api/errors';
 import { formatLongDateIST } from '@/lib/format';
 import { useIsOffline } from '@/lib/netinfo';
 import { sendFormResetStore } from '@/lib/sendForm';
@@ -87,6 +88,7 @@ export default function SendScreen() {
     void templates.refetch();
   };
 
+  const loadError = connection.error ?? designations.error ?? templates.error ?? quota.error;
   const remaining = quota.data?.remaining ?? 0;
   const limit = quota.data?.limit ?? 100;
 
@@ -129,6 +131,16 @@ export default function SendScreen() {
           New application
         </AppText>
       </View>
+
+      {loadError ? (
+        <Banner
+          tone="danger"
+          title="Could not load your data"
+          message={errorMessage(loadError)}
+          actionLabel="Try again"
+          onAction={refresh}
+        />
+      ) : null}
 
       {connection.data && !connected ? (
         <Banner

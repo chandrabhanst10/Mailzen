@@ -3,13 +3,19 @@ import { getEnv } from './config/env.js';
 import { connectDb, disconnectDb } from './db/connect.js';
 import { createApp } from './app.js';
 import { logger } from './logger.js';
+import { createCloudinaryStorage } from './services/storage.js';
 
 async function main(): Promise<void> {
   const env = getEnv();
   await connectDb(env.MONGODB_URI);
   logger.info('connected to MongoDB');
 
-  const app = createApp({ env });
+  const storage = createCloudinaryStorage({
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    apiSecret: env.CLOUDINARY_API_SECRET,
+  });
+  const app = createApp({ env, storage });
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, 'server listening');
   });

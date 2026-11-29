@@ -9,6 +9,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 03 | User + seed script | ✅ (live pending) | bdf9539 | v0.03 | lint, typecheck, 16 tests |
 | 04 | Auth + login history + scripts | ✅ (live pending) | 3c4e8a6 | v0.04 | lint, typecheck, 29 tests |
 | 05 | Designations CRUD | ✅ (live pending) | 8ec06bf | v0.05 | lint, typecheck, 34 tests |
+| 06 | PDF safety + Cloudinary | ✅ (live pending) | 7b93a69 | v0.06 | lint, typecheck, 45 tests |
 
 ## Blocked
 
@@ -22,3 +23,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
 - [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`
 - [ ] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`
+- [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted

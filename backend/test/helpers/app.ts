@@ -4,13 +4,18 @@ import { createApp, type AppDeps } from '../../src/app.js';
 import { getEnv } from '../../src/config/env.js';
 import { createSingleUser } from '../../src/services/users.js';
 import { str } from './http.js';
-import { FakeStorage } from './fakes.js';
+import { FakeRelay, FakeStorage } from './fakes.js';
 
 export const TEST_EMAIL = 'me@example.com';
 export const TEST_PASSWORD = 'vX9#mailer-unique';
 
 export function buildApp(overrides: Partial<AppDeps> = {}): Express {
-  return createApp({ env: getEnv(), storage: new FakeStorage(), ...overrides });
+  return createApp({
+    env: getEnv(),
+    storage: new FakeStorage(),
+    relay: new FakeRelay(),
+    ...overrides,
+  });
 }
 
 export async function seedAndLogin(

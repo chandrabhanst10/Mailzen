@@ -4,6 +4,7 @@ import { connectDb, disconnectDb } from './db/connect.js';
 import { createApp } from './app.js';
 import { logger } from './logger.js';
 import { createCloudinaryStorage } from './services/storage.js';
+import { createHttpRelay } from './services/mailRelay.js';
 
 async function main(): Promise<void> {
   const env = getEnv();
@@ -15,7 +16,8 @@ async function main(): Promise<void> {
     apiKey: env.CLOUDINARY_API_KEY,
     apiSecret: env.CLOUDINARY_API_SECRET,
   });
-  const app = createApp({ env, storage });
+  const relay = createHttpRelay();
+  const app = createApp({ env, storage, relay });
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, 'server listening');
   });

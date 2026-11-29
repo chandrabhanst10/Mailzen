@@ -52,7 +52,7 @@ export function TextField({
         style={[
           styles.box,
           { borderColor, minHeight: height },
-          multiline ? styles.multiline : { height },
+          multiline ? styles.multiline : null,
         ]}
       >
         {left}
@@ -114,10 +114,10 @@ const styles = StyleSheet.create({
   multiline: { alignItems: 'flex-start', paddingVertical: 12 },
   input: {
     flex: 1,
+    paddingVertical: 10,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
-    paddingVertical: 0,
   },
   inputMultiline: { minHeight: 144, textAlignVertical: 'top', lineHeight: 21, fontSize: 15 },
   eye: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },

@@ -20,6 +20,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 14 | Sent report | ✅ | 6170bb2 | v0.14 | tsc, expo lint, expo export ios; APIs curled locally |
 | 15 | Settings + Mail connection | ✅ | 7be3e0f | v0.15 | tsc, expo lint, expo export ios; APIs curled locally |
 | 16 | Designations, Templates list, Template editor | ✅ (upload live test pending) | c6c5fbc | v0.16 | tsc, expo lint, expo export ios; APIs curled locally |
+| 17 | Security screen (+ refresh rate-limit fix) | ✅ | b2fa671 | v0.17 | backend 85 tests; tsc, expo lint, expo export ios; APIs curled locally |
 
 ## Blocked
 
@@ -53,3 +54,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - 16 curl: designation create 201, rename 200, delete 204; template without resume → `RESUME_REQUIRED`; JavaScript PDF → `RESUME_INVALID` (rejected before any upload). Template create/replace/delete and test mail need Cloudinary + relay keys (pending) ✅
 - 17 curl: change-password wrong current → 400 `INVALID_CREDENTIALS`; common password → 400 `WEAK_PASSWORD`; success → 204 and the old access token → 401; logout-all → 204 and every session ends ✅
 - 17 **bug found and fixed:** `/v1/auth/refresh` was sharing the strict sign-in limit (10/15 min), so normal token refreshes used up sign-in attempts. The spec puts that limit on login only. Refresh now has only the global limit; regression tests added.
+- 18 accessibility: every text colour pair is ≥ 5.4:1 (lowest: success badge 5.40); inputs and selects use minHeight so Dynamic Type grows them instead of clipping; icon-only buttons have labels; every send/save button is disabled offline.

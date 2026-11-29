@@ -50,7 +50,7 @@ export function Select({
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={[styles.field, { height, opacity: disabled ? 0.5 : 1 }]}
+        style={[styles.field, { minHeight: height, opacity: disabled ? 0.5 : 1 }]}
       >
         <AppText
           size={16}
@@ -124,6 +124,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     paddingHorizontal: 14,
     backgroundColor: colors.surface,
+    paddingVertical: 10,
     gap: 8,
   },
   flex: { flex: 1 },

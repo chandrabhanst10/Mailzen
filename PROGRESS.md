@@ -21,6 +21,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 15 | Settings + Mail connection | ✅ | 7be3e0f | v0.15 | tsc, expo lint, expo export ios; APIs curled locally |
 | 16 | Designations, Templates list, Template editor | ✅ (upload live test pending) | c6c5fbc | v0.16 | tsc, expo lint, expo export ios; APIs curled locally |
 | 17 | Security screen (+ refresh rate-limit fix) | ✅ | b2fa671 | v0.17 | backend 85 tests; tsc, expo lint, expo export ios; APIs curled locally |
+| 18 | Polish (a11y, states) | ✅ | f67a769 | v0.18 | tsc, expo lint, expo export ios; contrast ≥ 5.4:1 |
 
 ## Blocked
 

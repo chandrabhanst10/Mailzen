@@ -60,7 +60,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/v1/templates', auth, templatesRouter(storage, quotaDeps));
   app.use('/v1/mail-connection', auth, mailConnectionRouter(relay, env.ENCRYPTION_KEY));
   app.use('/v1/mail', auth, mailRouter(quotaDeps));
-  app.use('/v1/sends', auth, sendsRouter({ ...quotaDeps, limits }));
+  app.use('/v1/sends', auth, sendsRouter({ ...quotaDeps, limits, timeZone: env.TZ_DISPLAY }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

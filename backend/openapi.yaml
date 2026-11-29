@@ -1,0 +1,701 @@
+openapi: 3.1.0
+info:
+  title: Job Mailer API
+  version: 1.0.0
+  description: |
+    Single-user API for sending job-application emails from my Gmail through a
+    Google Apps Script relay. JSON only. Every error has the shape
+    `{ "error": { "code": "STRING_CODE", "message": "Human readable", ...extra } }`.
+servers:
+  - url: http://localhost:4000
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+            attemptsLeft: { type: integer, description: Only on INVALID_CREDENTIALS from login }
+            lockUntil: { type: string, format: date-time, description: Only on ACCOUNT_LOCKED }
+            fields:
+              type: array
+              description: Only on VALIDATION_ERROR
+              items:
+                type: object
+                properties: { path: { type: string }, message: { type: string } }
+    Tokens:
+      type: object
+      required: [accessToken, refreshToken]
+      properties:
+        accessToken: { type: string, description: HS256 JWT, 15 minutes }
+        refreshToken:
+          { type: string, description: 48 random bytes base64url, 30 days, rotated on use }
+    Designation:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        hasTemplate: { type: boolean }
+    ResumeSummary:
+      type: object
+      properties:
+        fileName: { type: string }
+        bytes: { type: integer }
+    TemplateSummary:
+      type: object
+      properties:
+        id: { type: string }
+        designationId: { type: string }
+        designationName: { type: string }
+        subject: { type: string }
+        resume: { $ref: '#/components/schemas/ResumeSummary' }
+    Template:
+      allOf:
+        - $ref: '#/components/schemas/TemplateSummary'
+        - type: object
+          properties:
+            body: { type: string, maxLength: 5000 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TemplateMultipart:
+      type: object
+      properties:
+        designationId: { type: string }
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        body:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 5000,
+            description: 'Plain text; may contain {{company}}',
+          }
+        resume:
+          {
+            type: string,
+            format: binary,
+            description: 'PDF, at most 5 MB, passes the safety check',
+          }
+    Send:
+      type: object
+      properties:
+        id: { type: string }
+        hrEmail: { type: string }
+        company: { type: string }
+        designationName: { type: string, description: Snapshot taken at send time }
+        subject: { type: string }
+        resumeFileName: { type: string }
+        status: { type: string, enum: [queued, processing, sent, failed] }
+        attempts: { type: integer, maximum: 3 }
+        lastError:
+          type: [string, 'null']
+          enum:
+            [
+              RELAY_TIMEOUT,
+              RELAY_BAD_SECRET,
+              QUOTA_EXCEEDED,
+              ATTACHMENT_FETCH_FAILED,
+              MAIL_NOT_CONNECTED,
+              UNKNOWN,
+              null,
+            ]
+        queuedAt: { type: string, format: date-time }
+        sentAt: { type: [string, 'null'], format: date-time }
+    DraftInput:
+      type: object
+      required: [hrEmail, company, designationId]
+      properties:
+        hrEmail: { type: string, format: email }
+        company: { type: string, minLength: 1, maxLength: 100 }
+        designationId: { type: string }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-f0-9]{24}$' }
+
+paths:
+  /health:
+    get:
+      summary: Liveness check (also pings MongoDB)
+      security: []
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              {
+                application/json: { schema: { type: object, properties: { ok: { const: true } } } },
+              },
+          }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /v1/auth/login:
+    post:
+      summary: Sign in (10 per 15 min per IP)
+      description: Every attempt writes a LoginEvent. 5 wrong passwords lock sign-in for 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, deviceName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                deviceName: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Tokens'
+                  - type: object
+                    properties: { user: { type: object, properties: { email: { type: string } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401':
+          {
+            description: INVALID_CREDENTIALS (with attemptsLeft),
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '423':
+          {
+            description: ACCOUNT_LOCKED (with lockUntil),
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/auth/refresh:
+    post:
+      summary: Rotate the refresh token
+      description: The presented token is revoked and a new one is issued in the same family. Reusing a revoked token revokes the whole family (TOKEN_REUSED).
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              {
+                schema:
+                  {
+                    type: object,
+                    required: [refreshToken],
+                    properties: { refreshToken: { type: string } },
+                  },
+              },
+          }
+      responses:
+        '200':
+          {
+            description: New tokens,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } },
+          }
+        '401':
+          {
+            description: INVALID_REFRESH_TOKEN or TOKEN_REUSED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+  /v1/auth/logout:
+    post:
+      summary: Revoke this session
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              {
+                schema:
+                  {
+                    type: object,
+                    required: [refreshToken],
+                    properties: { refreshToken: { type: string } },
+                  },
+              },
+          }
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/auth/logout-all:
+    post:
+      summary: Revoke every session and invalidate all access tokens
+      responses:
+        '204': { description: Signed out everywhere }
+  /v1/auth/change-password:
+    post:
+      summary: Change password, then sign out everywhere
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword:
+                  {
+                    type: string,
+                    minLength: 8,
+                    description: Not one of the 10k most common passwords,
+                  }
+      responses:
+        '204': { description: Changed }
+        '400':
+          {
+            description: INVALID_CREDENTIALS,
+            WEAK_PASSWORD or VALIDATION_ERROR,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+
+  /v1/security/login-history:
+    get:
+      summary: Login events, newest first, 20 per page
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nextCursor: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        at: { type: string, format: date-time }
+                        success: { type: boolean }
+                        reason: { type: string, enum: [ok, bad_password, locked, unknown_user] }
+                        deviceName: { type: string }
+                        ip: { type: string }
+
+  /v1/mail-connection:
+    get:
+      summary: Mail relay status (never returns the URL or secret)
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected: { type: boolean }
+                  senderEmail: { type: string }
+                  connectedAt: { type: string, format: date-time }
+    put:
+      summary: Test the relay with a ping, then store URL and secret encrypted (AES-256-GCM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scriptUrl, secret]
+              properties:
+                scriptUrl:
+                  { type: string, description: 'https://script.google.com/macros/s/…/exec' }
+                secret: { type: string, minLength: 16 }
+      responses:
+        '200':
+          {
+            description: Connected,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        properties: { connected: { const: true }, senderEmail: { type: string } },
+                      },
+                  },
+              },
+          }
+        '400':
+          {
+            description: MAIL_RELAY_BAD_SECRET or VALIDATION_ERROR,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '502':
+          {
+            description: MAIL_RELAY_UNREACHABLE,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+    delete:
+      summary: Disconnect
+      responses:
+        '204': { description: Disconnected }
+
+  /v1/mail/quota:
+    get:
+      summary: Remaining sends today
+      description: min(100 − non-failed sends in the last 24 h, Google's remaining quota). Falls back to the local count when the relay cannot be asked.
+      responses:
+        '200':
+          {
+            description: Quota,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        properties:
+                          { remaining: { type: integer }, limit: { type: integer, example: 100 } },
+                      },
+                  },
+              },
+          }
+
+  /v1/designations:
+    get:
+      summary: All designations, sorted by name
+      responses:
+        '200':
+          {
+            description: List,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: '#/components/schemas/Designation' } } },
+              },
+          }
+    post:
+      summary: Create a designation
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              {
+                schema: { type: object, required: [name], properties: { name: { type: string } } },
+              },
+          }
+      responses:
+        '201':
+          {
+            description: Created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Designation' } } },
+          }
+        '409':
+          {
+            description: DESIGNATION_EXISTS,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+  /v1/designations/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      summary: Rename (old sends keep their snapshot)
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              {
+                schema: { type: object, required: [name], properties: { name: { type: string } } },
+              },
+          }
+      responses:
+        '200':
+          {
+            description: Renamed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Designation' } } },
+          }
+        '404':
+          {
+            description: DESIGNATION_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '409':
+          {
+            description: DESIGNATION_EXISTS,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+    delete:
+      summary: Delete (blocked while it has a template)
+      responses:
+        '204': { description: Deleted }
+        '404':
+          {
+            description: DESIGNATION_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '409':
+          {
+            description: DESIGNATION_HAS_TEMPLATE,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+
+  /v1/templates:
+    get:
+      summary: All templates
+      responses:
+        '200':
+          {
+            description: List,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      { type: array, items: { $ref: '#/components/schemas/TemplateSummary' } },
+                  },
+              },
+          }
+    post:
+      summary: Create a template (resume is checked before it is uploaded)
+      requestBody:
+        required: true
+        content:
+          { multipart/form-data: { schema: { $ref: '#/components/schemas/TemplateMultipart' } } }
+      responses:
+        '201':
+          {
+            description: Created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } },
+          }
+        '400':
+          {
+            description: RESUME_REQUIRED,
+            RESUME_INVALID or VALIDATION_ERROR,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '404':
+          {
+            description: DESIGNATION_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '409':
+          {
+            description: TEMPLATE_EXISTS,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+  /v1/templates/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: One template
+      responses:
+        '200':
+          {
+            description: Template,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } },
+          }
+        '404':
+          {
+            description: TEMPLATE_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+    patch:
+      summary: Update; a new resume replaces the old file, which is deleted after saving
+      requestBody:
+        content:
+          { multipart/form-data: { schema: { $ref: '#/components/schemas/TemplateMultipart' } } }
+      responses:
+        '200':
+          {
+            description: Updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          {
+            description: TEMPLATE_EXISTS (target designation already has one),
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+    delete:
+      summary: Delete the template and its stored resume
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/templates/{id}/test:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Send this template to my own sender address with {{company}} = "Test Company" (counts toward the quota)
+      responses:
+        '202':
+          {
+            description: Queued,
+            content:
+              {
+                application/json:
+                  { schema: { type: object, properties: { sendId: { type: string } } } },
+              },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          {
+            description: MAIL_NOT_CONNECTED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '429':
+          {
+            description: DAILY_LIMIT_REACHED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+
+  /v1/sends/preview:
+    post:
+      summary: Render the email and report the latest previous send to the same address
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DraftInput' } } }
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  to: { type: string }
+                  from: { type: string }
+                  subject: { type: string }
+                  body: { type: string }
+                  resume: { $ref: '#/components/schemas/ResumeSummary' }
+                  duplicate:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        properties:
+                          queuedAt: { type: string, format: date-time }
+                          designationName: { type: string }
+                          company: { type: string }
+        '404':
+          {
+            description: DESIGNATION_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '409':
+          {
+            description: NO_TEMPLATE or MAIL_NOT_CONNECTED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+  /v1/sends:
+    post:
+      summary: Queue a send (idempotent on clientRequestId; 30 per minute)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DraftInput'
+                - type: object
+                  required: [clientRequestId]
+                  properties: { clientRequestId: { type: string, format: uuid } }
+      responses:
+        '202':
+          {
+            description: Queued,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        properties: { id: { type: string }, status: { const: queued } },
+                      },
+                  },
+              },
+          }
+        '200': { description: Same clientRequestId seen before; the existing send is returned }
+        '409':
+          {
+            description: NO_TEMPLATE or MAIL_NOT_CONNECTED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '429':
+          {
+            description: DAILY_LIMIT_REACHED or RATE_LIMITED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+    get:
+      summary: Sent report
+      description: q matches hrEmail, company or designationName (case-insensitive, literal). Summary counts are for all sends; "today" uses IST.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: status,
+            in: query,
+            description: 'One status or a comma list, e.g. queued,processing',
+            schema: { type: string },
+          }
+        - { name: cursor, in: query, schema: { type: string } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 30, default: 20 },
+          }
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Send' } }
+                  nextCursor: { type: [string, 'null'] }
+                  summary:
+                    type: object
+                    properties:
+                      total: { type: integer, description: Sends with status sent }
+                      today: { type: integer, description: Sent since IST midnight }
+                      failed: { type: integer }
+  /v1/sends/{id}/retry:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Re-queue a failed send (attempts reset to 0)
+      responses:
+        '202':
+          {
+            description: Queued,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        properties: { id: { type: string }, status: { const: queued } },
+                      },
+                  },
+              },
+          }
+        '404':
+          {
+            description: SEND_NOT_FOUND,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+        '409':
+          {
+            description: SEND_NOT_FAILED,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }

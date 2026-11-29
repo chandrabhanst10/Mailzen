@@ -29,6 +29,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 23 | Env cleanup, dead-code removal, whole-app live E2E, gap analysis (user request) | ✅ | see git log | v0.23 | backend 104 tests; whole-app live E2E 44/44 (real Cloudinary + Gmail relay); mobile tsc, lint |
 | 24 | Rename to Mailzen; From = user's own name; no app trace in outgoing mail; Render env files (user request) | ✅ | see git log | v0.24 | backend 110 tests incl. `genuine.test.ts`; mobile tsc, lint, export ios |
 | 25 | Remove seed-user script and SEED_USER_* keys (accounts come from sign-up) | ✅ | see git log | v0.25 | backend 110 tests; lint, typecheck |
+| 26 | Remove last unused code; fix single-user wording (user request) | ✅ | see git log | v0.26 | backend 110 tests; mobile tsc, lint, export ios |
 
 ## Blocked
 
@@ -38,7 +39,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 ## Live tests pending
 
 - [ ] 02 `curl /health` against Atlas → `{ok:true}` — **blocked: Atlas `bad auth` (user to reset the DB user's password)**
-- [ ] 03 `npm run seed-user` creates the user in `job_mailer_dev` and refuses a second time
+- [ ] 03 sign up in the app against Atlas `mailzen_dev` (replaces the removed seed-user check) — **blocked by 02**
 - [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
 - [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`
 - [x] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`. 2026-11-29: uploaded 1287-byte PDF to `job-mailer/resumes/…`, signed download 200 starting `%PDF-`, 404 after delete ✅
@@ -49,6 +50,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [~] 09 live send + test mail reported `sent` by the relay; same `clientRequestId` gave the same send (no second mail) — **user to confirm the emails arrived with the PDF**
 
 ## Notes
+
+- **Feature 26 (2026-11-29):** removed `COMPANY_TOKEN`, the never-raised `UNKNOWN_PLACEHOLDER` code, `LIVE_TEST_RECIPIENT` from the server config (live test scripts read it from the environment directly) and 9 design tokens no screen used. OpenAPI and PROGRESS no longer describe a single-user app.
 
 - **Feature 25 (2026-11-29, user request):** sign-up replaced the single-user seeding, so `npm run seed-user`, `SEED_USER_NAME/EMAIL/PASSWORD`, `createSingleUser` and `SeedError` are removed (also from `backend/.env`). Tests create accounts with `registerUser`. A user's `name` is now required in the model. `reset-password` and `logout-all` stay as recovery tools.
 
@@ -88,7 +91,7 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 1 | Single account via seed script; no public sign-up | ✅ | `users.test.ts` (refuses 2nd user); local seed-user run created then refused; no sign-up route exists |
+| 1 | Accounts via in-app sign-up (changed from the spec's single seeded account at the user's request, features 21 and 25) | ✅ | `account.test.ts` / `users.test.ts`: sign-up, duplicate email refused, password policy, data separated per account; `ALLOW_REGISTRATION=false` closes sign-up |
 | 2 | Email + password login, hashed password | ✅ | argon2id (`$argon2id$` asserted in `users.test.ts`); live login 200 |
 | 3 | JWT access + rotating refresh tokens, logout | ✅ | `auth.test.ts` rotation/reuse/logout; live curl rotate 200, reuse → `TOKEN_REUSED` |
 | 4 | Tokens in Keychain (SecureStore) | ✅ | `mobile/src/lib/secureStore.ts` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), used by `api/client.ts` |

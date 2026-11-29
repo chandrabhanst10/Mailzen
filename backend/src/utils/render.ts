@@ -1,5 +1,3 @@
-export const COMPANY_TOKEN = '{{company}}';
-
 /** {{company}} in any case and with optional spaces: {{ Company }}. */
 const COMPANY_PATTERN = /\{\{\s*company\s*\}\}/gi;
 /** Any {{...}} placeholder. */

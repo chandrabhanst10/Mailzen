@@ -45,7 +45,7 @@ components:
       required: [id, name, email, createdAt]
       properties:
         id: { type: string }
-        name: { type: string, description: 'Empty for accounts made by seed-user' }
+        name: { type: string, description: 'The From name on every email this account sends' }
         email: { type: string, format: email }
         createdAt: { type: string, format: date-time }
     Designation:

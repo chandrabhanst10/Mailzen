@@ -28,6 +28,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 22 | axios API client + react-hook-form/zod forms (user request) | ✅ | see git log | v0.22 | mobile tsc, lint, export ios; 29-step axios + schema harness against the real backend (incl. real Cloudinary multipart upload) |
 | 23 | Env cleanup, dead-code removal, whole-app live E2E, gap analysis (user request) | ✅ | see git log | v0.23 | backend 104 tests; whole-app live E2E 44/44 (real Cloudinary + Gmail relay); mobile tsc, lint |
 | 24 | Rename to Mailzen; From = user's own name; no app trace in outgoing mail; Render env files (user request) | ✅ | see git log | v0.24 | backend 110 tests incl. `genuine.test.ts`; mobile tsc, lint, export ios |
+| 25 | Remove seed-user script and SEED_USER_* keys (accounts come from sign-up) | ✅ | see git log | v0.25 | backend 110 tests; lint, typecheck |
 
 ## Blocked
 
@@ -48,6 +49,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [~] 09 live send + test mail reported `sent` by the relay; same `clientRequestId` gave the same send (no second mail) — **user to confirm the emails arrived with the PDF**
 
 ## Notes
+
+- **Feature 25 (2026-11-29, user request):** sign-up replaced the single-user seeding, so `npm run seed-user`, `SEED_USER_NAME/EMAIL/PASSWORD`, `createSingleUser` and `SeedError` are removed (also from `backend/.env`). Tests create accounts with `registerUser`. A user's `name` is now required in the model. `reset-password` and `logout-all` stay as recovery tools.
 
 - **Feature 24 (2026-11-29):** app renamed **Mailzen** (display name, Expo slug/scheme, Face ID prompt, lock screen, packages, OpenAPI title, Cloudinary folder `mailzen/resumes`, databases `mailzen` / `mailzen_dev` / `mailzen_test`, keychain keys `mailzen.*` — anyone signed in must sign in once more). `SENDER_NAME` removed: the From name is always the account holder's own name; seeding needs `SEED_USER_NAME`. Outgoing mail audit: subject/body exactly the template, only `{{company}}` (any case/spacing) filled, original resume file name, nothing appended; other `{{...}}` refused at save and at send (`UNFILLED_PLACEHOLDER`). `Code.gs` sets the name only when present — **redeploy it**. Render env: `deploy/render.env` (+ `render-env.csv`), git-ignored, with new production JWT/encryption secrets.
 

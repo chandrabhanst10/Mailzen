@@ -2,7 +2,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { createApp, type AppDeps } from '../../src/app.js';
 import { getEnv } from '../../src/config/env.js';
-import { createSingleUser } from '../../src/services/users.js';
+import { registerUser } from '../../src/services/account.js';
 import { str } from './http.js';
 import { FakeRelay, FakeStorage } from './fakes.js';
 
@@ -23,7 +23,7 @@ export async function seedAndLogin(
   app: Express,
   deviceName = 'Test iPhone · Expo Go',
 ): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
-  const user = await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
+  const user = await registerUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
   const res = await request(app)
     .post('/v1/auth/login')
     .send({ email: TEST_EMAIL, password: TEST_PASSWORD, deviceName });

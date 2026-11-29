@@ -53,7 +53,7 @@ const passwordResetSchema = new Schema<PasswordResetState>(
 const userSchema = new Schema<UserAttrs>(
   {
     // The From name on every email this account sends.
-    name: { type: String, trim: true, default: '' },
+    name: { type: String, trim: true, required: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     failedLoginCount: { type: Number, default: 0 },

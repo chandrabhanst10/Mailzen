@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { User } from '../src/models/User.js';
-import { createSingleUser, SeedError } from '../src/services/users.js';
+import { registerUser } from '../src/services/account.js';
 import { hashPassword, isCommonPassword, verifyPassword } from '../src/services/password.js';
 import { clearTestDb, startTestDb, stopTestDb } from './helpers/db.js';
 
@@ -20,32 +20,33 @@ describe('password service', () => {
   });
 });
 
-describe('createSingleUser (seed)', () => {
+describe('registerUser (sign-up)', () => {
   beforeAll(startTestDb);
   afterAll(stopTestDb);
   beforeEach(clearTestDb);
 
-  it('creates the user with a lowercase email and hashed password', async () => {
-    const user = await createSingleUser('Test User', 'Me@Example.com', 'vX9#mailer-unique');
+  it('creates the account with its name, a lowercase email and a hashed password', async () => {
+    const user = await registerUser('  Test User ', 'Me@Example.com', 'vX9#mailer-unique');
+    expect(user.name).toBe('Test User');
     expect(user.email).toBe('me@example.com');
     expect(user.passwordHash).not.toContain('vX9');
     expect(user.tokenVersion).toBe(0);
     expect(user.mailConnection).toBeNull();
   });
 
-  it('refuses when a user already exists', async () => {
-    await createSingleUser('Test User', 'me@example.com', 'vX9#mailer-unique');
-    await expect(
-      createSingleUser('Test User', 'other@example.com', 'vX9#mailer-unique'),
-    ).rejects.toBeInstanceOf(SeedError);
+  it('refuses an email that already has an account', async () => {
+    await registerUser('Test User', 'me@example.com', 'vX9#mailer-unique');
+    await expect(registerUser('Other', 'ME@example.com', 'vX9#mailer-unique')).rejects.toThrow(
+      /already exists/,
+    );
     expect(await User.countDocuments()).toBe(1);
   });
 
   it('rejects a short or common password', async () => {
-    await expect(createSingleUser('Test User', 'me@example.com', 'short')).rejects.toThrow(
+    await expect(registerUser('Test User', 'me@example.com', 'short')).rejects.toThrow(
       /at least 8/,
     );
-    await expect(createSingleUser('Test User', 'me@example.com', 'password1')).rejects.toThrow(
+    await expect(registerUser('Test User', 'me@example.com', 'password1')).rejects.toThrow(
       /too common/,
     );
   });

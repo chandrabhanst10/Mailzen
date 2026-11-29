@@ -15,7 +15,6 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
-    "seed-user": "tsx --env-file=.env src/scripts/seed-user.ts",
     "logout-all": "tsx --env-file=.env src/scripts/logout-all.ts",
     "reset-password": "tsx --env-file=.env src/scripts/reset-password.ts"
   },

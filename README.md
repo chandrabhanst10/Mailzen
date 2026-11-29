@@ -52,7 +52,7 @@ Enter an HR email, a company name and a designation. The app picks that designat
    - Who has access: **Anyone** (the secret protects the endpoint)
 5. Click **Deploy** and approve the permissions Google asks for (Gmail send, external requests).
 6. Copy the **Web app URL**. It ends in `/exec`.
-7. Put that URL in `backend/.env` as `APPS_SCRIPT_URL`. Then connect it from the app (**Settings → Mail sending → Connect**), or with `npm run seed-user -- --connect-relay`.
+7. Put that URL in `backend/.env` as `APPS_SCRIPT_URL`. Then connect it from the app (**Settings → Mail sending → Connect**).
 
 Notes:
 - After editing `Code.gs`, use **Deploy → Manage deployments → Edit → New version**, so the URL stays the same.
@@ -66,8 +66,7 @@ Notes:
 ```bash
 cd backend
 npm ci
-# backend/.env: fill MONGODB_URI, CLOUDINARY_*, APPS_SCRIPT_URL, SEED_USER_PASSWORD (see backend/.env.example)
-npm run seed-user          # optional: creates the first account from SEED_USER_* (or sign up in the app)
+# backend/.env: fill MONGODB_URI, CLOUDINARY_*, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET (see backend/.env.example)
 npm run dev                # http://localhost:4000, also starts the mail worker
 curl http://localhost:4000/health   # {"ok":true}
 ```
@@ -99,7 +98,7 @@ Open gaps and what was verified: [`docs/GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md).
 3. Environment variables: Render → your service → **Environment → Add from .env** and upload `deploy/render.env`. Make it on your laptop (it is git-ignored) with production values:
    `NODE_VERSION=22`, `NODE_ENV=production`, `LOG_LEVEL=info`, `MONGODB_URI` (database `mailzen`), new `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (not your dev ones; save them in your password manager), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` (password reset emails), `ALLOW_REGISTRATION`, `TZ_DISPLAY=Asia/Kolkata`, `DAILY_SEND_LIMIT=100`, `SENTRY_DSN` (optional). Render sets `PORT` itself.
 4. In Atlas → **Network Access**, allow `0.0.0.0/0`. Render's free tier has no fixed outbound IP.
-5. Create your account by signing up in the app. (Or seed it from your laptop: set `MONGODB_URI` in `backend/.env` to the production database and run `npm run seed-user -- --connect-relay`.) If the app is only for you, set `ALLOW_REGISTRATION=false` on Render afterwards.
+5. Create your account by signing up in the app (**Create account** on the login screen). If the app is only for you, set `ALLOW_REGISTRATION=false` on Render afterwards.
 
 ### UptimeRobot
 
@@ -167,8 +166,6 @@ The real `.env` files are git-ignored. Only the `.env.example` files are committ
 
 | Command | What it does |
 |---|---|
-| `npm run seed-user` | Creates the first account from `SEED_USER_NAME` / `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`. Refuses if any account exists (use sign-up after that) |
-| `npm run seed-user -- --connect-relay` | Same, and first pings the relay, then saves `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` encrypted |
 | `npm run logout-all` | Signs out every session of every account |
 | `npm run reset-password -- you@example.com` | Prompts for a new password (hidden), clears the lock and signs out every session. The email can be left out when there is only one account |
 

@@ -13,7 +13,8 @@ await runScript(async () => {
     if (!user) throw new Error(`No account with the email ${email}.`);
   } else {
     const users = await User.find({}).limit(2);
-    if (users.length === 0) throw new Error('No user found. Run `npm run seed-user` first.');
+    if (users.length === 0)
+      throw new Error('No account found. Create one by signing up in the app.');
     if (users.length > 1) {
       throw new Error('There are several accounts. Run: npm run reset-password -- you@example.com');
     }

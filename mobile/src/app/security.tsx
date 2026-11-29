@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppText } from '@/components/AppText';
 import { Badge } from '@/components/Badge';
 import { Banner } from '@/components/Banner';
@@ -10,16 +12,18 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonList } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { useToast } from '@/components/Toast';
 import { apiRequest } from '@/api/client';
-import { errorMessage, isApiError } from '@/api/errors';
+import { errorMessage } from '@/api/errors';
 import { useChangePassword, useLoginHistory } from '@/api/hooks';
 import { DEVICE_NAME, useAuth } from '@/lib/auth';
 import { formatDateTimeIST } from '@/lib/format';
 import { toHistoryRows, type HistoryRow } from '@/lib/loginHistory';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, controls } from '@/theme/tokens';
+import { changePasswordSchema, type ChangePasswordForm } from '@/validation/forms';
 
 export default function SecurityScreen() {
   const toast = useToast();
@@ -27,10 +31,11 @@ export default function SecurityScreen() {
   const { endLocalSession } = useAuth();
   const changePassword = useChangePassword();
   const history = useLoginHistory();
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [currentError, setCurrentError] = useState<string | null>(null);
-  const [nextError, setNextError] = useState<string | null>(null);
+  const { control, handleSubmit, setError, setFocus } = useForm<ChangePasswordForm>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: '', newPassword: '', confirm: '' },
+    mode: 'onTouched',
+  });
   const [signingOutAll, setSigningOutAll] = useState(false);
 
   const rows = useMemo(
@@ -38,28 +43,24 @@ export default function SecurityScreen() {
     [history.data],
   );
 
-  const onChangePassword = () => {
-    setCurrentError(null);
-    setNextError(null);
-    if (next.length < 8) {
-      setNextError('At least 8 characters.');
-      return;
-    }
+  const onChangePassword = handleSubmit((v) =>
     changePassword.mutate(
-      { currentPassword: current, newPassword: next },
+      { currentPassword: v.currentPassword, newPassword: v.newPassword },
       {
         onSuccess: () => {
           toast.success('Password updated. Sign in again with the new password.');
           void endLocalSession();
         },
         onError: (err) => {
-          if (isApiError(err) && err.code === 'INVALID_CREDENTIALS') setCurrentError(err.message);
-          else if (isApiError(err) && err.code === 'WEAK_PASSWORD') setNextError(err.message);
-          else toast.error(errorMessage(err));
+          const onField = setServerFieldError(err, setError, {
+            INVALID_CREDENTIALS: 'currentPassword',
+            WEAK_PASSWORD: 'newPassword',
+          });
+          if (!onField) toast.error(errorMessage(err));
         },
       },
-    );
-  };
+    ),
+  );
 
   const onSignOutAll = () =>
     Alert.alert(
@@ -89,34 +90,48 @@ export default function SecurityScreen() {
       <View>
         <SectionHeader title="Change password" />
         <Card style={styles.form}>
-          <TextField
+          <FormTextField
+            control={control}
+            name="currentPassword"
             label="Current password"
-            value={current}
-            onChangeText={setCurrent}
             secureToggle
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="password"
             height={controls.formInputHeight}
-            error={currentError}
+            returnKeyType="next"
+            onSubmitEditing={() => setFocus('newPassword')}
           />
-          <TextField
+          <FormTextField
+            control={control}
+            name="newPassword"
             label="New password"
-            value={next}
-            onChangeText={setNext}
             secureToggle
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="newPassword"
             height={controls.formInputHeight}
             hint="At least 8 characters. Common passwords are blocked."
-            error={nextError}
+            returnKeyType="next"
+            onSubmitEditing={() => setFocus('confirm')}
+          />
+          <FormTextField
+            control={control}
+            name="confirm"
+            label="Confirm new password"
+            secureToggle
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="newPassword"
+            height={controls.formInputHeight}
+            returnKeyType="go"
+            onSubmitEditing={() => void onChangePassword()}
           />
           <Button
             label="Update password"
-            onPress={onChangePassword}
+            onPress={() => void onChangePassword()}
             loading={changePassword.isPending}
-            disabled={current.length === 0 || next.length === 0 || offline}
+            disabled={offline}
           />
           <AppText size={12} color={colors.textMuted}>
             This signs you out on every device.

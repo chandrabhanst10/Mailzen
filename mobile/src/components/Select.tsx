@@ -21,6 +21,8 @@ interface SelectProps {
   sheetTitle?: string;
   empty?: ReactNode;
   disabled?: boolean;
+  /** Validation message shown under the field. */
+  error?: string | null;
 }
 
 /** A field that opens a bottom sheet with the options. */
@@ -34,6 +36,7 @@ export function Select({
   sheetTitle,
   empty,
   disabled = false,
+  error = null,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -50,7 +53,11 @@ export function Select({
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={[styles.field, { minHeight: height, opacity: disabled ? 0.5 : 1 }]}
+        style={[
+          styles.field,
+          { minHeight: height, opacity: disabled ? 0.5 : 1 },
+          error ? { borderColor: colors.dangerBorder } : null,
+        ]}
       >
         <AppText
           size={16}
@@ -62,6 +69,11 @@ export function Select({
         </AppText>
         <Icon name="chevron-down" size={18} color={colors.chevron} />
       </Pressable>
+      {error ? (
+        <AppText size={12} color={colors.dangerText} accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : null}
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppText } from '@/components/AppText';
 import { Badge } from '@/components/Badge';
 import { Banner } from '@/components/Banner';
@@ -9,15 +11,15 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonList } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { useToast } from '@/components/Toast';
 import { errorMessage } from '@/api/errors';
 import { useDeleteMailConnection, useMailConnection, useSaveMailConnection } from '@/api/hooks';
 import { formatDateIST } from '@/lib/format';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, controls } from '@/theme/tokens';
-
-const URL_PREFIX = 'https://script.google.com/macros/s/';
+import { mailConnectionSchema, type MailConnectionForm } from '@/validation/forms';
 
 const STEPS = [
   'Open script.google.com and create a new project.',
@@ -33,33 +35,33 @@ export default function MailConnectionScreen() {
   const connection = useMailConnection();
   const save = useSaveMailConnection();
   const remove = useDeleteMailConnection();
-  const [scriptUrl, setScriptUrl] = useState('');
-  const [secret, setSecret] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const { control, handleSubmit, reset, setError, setFocus, formState } =
+    useForm<MailConnectionForm>({
+      resolver: zodResolver(mailConnectionSchema),
+      defaultValues: { scriptUrl: '', secret: '' },
+      mode: 'onChange',
+    });
 
   const connected = connection.data?.connected === true;
-  const url = scriptUrl.trim();
-  const urlError =
-    url.length > 0 && !(url.startsWith(URL_PREFIX) && url.endsWith('/exec'))
-      ? 'Use the web app URL: https://script.google.com/macros/s/…/exec'
-      : null;
-  const secretError =
-    secret.length > 0 && secret.length < 16 ? 'The secret must be at least 16 characters.' : null;
-  const valid = url.length > 0 && !urlError && secret.length >= 16;
 
-  const connect = () =>
-    save.mutate(
-      { scriptUrl: url, secret },
-      {
-        onSuccess: (res) => {
-          toast.success(`Connected — sending as ${res.senderEmail ?? 'your Gmail'}`);
-          setScriptUrl('');
-          setSecret('');
-          setShowForm(false);
-        },
-        onError: (err) => toast.error(errorMessage(err)),
+  const connect = handleSubmit((v) =>
+    save.mutate(v, {
+      onSuccess: (res) => {
+        toast.success(`Connected — sending as ${res.senderEmail ?? 'your Gmail'}`);
+        reset();
+        setShowForm(false);
       },
-    );
+      onError: (err) => {
+        const onField = setServerFieldError(err, setError, {
+          MAIL_RELAY_BAD_SECRET: 'secret',
+          MAIL_RELAY_UNREACHABLE: 'scriptUrl',
+          VALIDATION_ERROR: 'scriptUrl',
+        });
+        if (!onField) toast.error(errorMessage(err));
+      },
+    }),
+  );
 
   const disconnect = () =>
     Alert.alert('Disconnect Gmail?', 'The app will stop sending until you connect again.', [
@@ -77,33 +79,35 @@ export default function MailConnectionScreen() {
 
   const form = (
     <View style={styles.form}>
-      <TextField
+      <FormTextField
+        control={control}
+        name="scriptUrl"
         label="Apps Script web app URL"
-        value={scriptUrl}
-        onChangeText={setScriptUrl}
         placeholder="https://script.google.com/macros/s/…/exec"
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
         height={controls.formInputHeight}
-        error={urlError}
+        returnKeyType="next"
+        onSubmitEditing={() => setFocus('secret')}
       />
-      <TextField
+      <FormTextField
+        control={control}
+        name="secret"
         label="Secret"
-        value={secret}
-        onChangeText={setSecret}
         placeholder="The RELAY_SECRET value"
         secureToggle
         autoCapitalize="none"
         autoCorrect={false}
         height={controls.formInputHeight}
-        error={secretError}
+        returnKeyType="go"
+        onSubmitEditing={() => void connect()}
       />
       <Button
         label="Connect & test"
-        onPress={connect}
+        onPress={() => void connect()}
         loading={save.isPending}
-        disabled={!valid || offline}
+        disabled={!formState.isValid || offline}
         accessibilityHint={offline ? "You're offline" : 'Pings the relay, then saves it encrypted'}
       />
     </View>

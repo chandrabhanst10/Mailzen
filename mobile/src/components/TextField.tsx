@@ -29,6 +29,8 @@ export function TextField({
   counter,
   multiline,
   ref,
+  onFocus,
+  onBlur,
   ...input
 }: TextFieldProps) {
   const [hidden, setHidden] = useState(true);
@@ -63,15 +65,15 @@ export function TextField({
           style={[styles.input, multiline ? styles.inputMultiline : null]}
           secureTextEntry={secureToggle ? hidden : input.secureTextEntry}
           multiline={multiline}
+          {...input}
           onFocus={(e) => {
             setFocused(true);
-            input.onFocus?.(e);
+            onFocus?.(e);
           }}
           onBlur={(e) => {
             setFocused(false);
-            input.onBlur?.(e);
+            onBlur?.(e);
           }}
-          {...input}
         />
         {secureToggle ? (
           <Pressable

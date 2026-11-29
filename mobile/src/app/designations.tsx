@@ -1,5 +1,6 @@
-import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -9,7 +10,7 @@ import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SkeletonList } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { useToast } from '@/components/Toast';
 import { errorMessage } from '@/api/errors';
 import {
@@ -19,64 +20,61 @@ import {
   useRenameDesignation,
 } from '@/api/hooks';
 import type { Designation } from '@/api/schemas';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, controls } from '@/theme/tokens';
-
-function nameProblem(name: string): string | null {
-  const n = name.trim();
-  if (n.length < 2) return 'Use at least 2 characters.';
-  if (n.length > 80) return 'Use at most 80 characters.';
-  return null;
-}
+import { designationName, designationSchema, type DesignationForm } from '@/validation/forms';
 
 export default function DesignationsScreen() {
   const toast = useToast();
   const offline = useIsOffline();
   const designations = useDesignations();
   const create = useCreateDesignation();
-  const [name, setName] = useState('');
-  const [touched, setTouched] = useState(false);
-  const problem = nameProblem(name);
+  const { control, handleSubmit, reset, setError, formState } = useForm<DesignationForm>({
+    resolver: zodResolver(designationSchema),
+    defaultValues: { name: '' },
+    mode: 'onChange',
+  });
 
-  const add = () =>
-    create.mutate(name.trim(), {
+  const add = handleSubmit((v) =>
+    create.mutate(v.name, {
       onSuccess: (d) => {
         toast.success(`Added "${d.name}"`);
-        setName('');
-        setTouched(false);
+        reset();
       },
-      onError: (err) => toast.error(errorMessage(err)),
-    });
+      onError: (err) => {
+        if (!setServerFieldError(err, setError, { DESIGNATION_EXISTS: 'name' })) {
+          toast.error(errorMessage(err));
+        }
+      },
+    }),
+  );
 
   return (
     <Screen header={<ScreenHeader title="Designations" />}>
       <View style={styles.addRow}>
         <View style={styles.flex}>
-          <TextField
+          <FormTextField
+            control={control}
+            name="name"
             label="Add a designation"
-            value={name}
-            onChangeText={(v) => {
-              setName(v);
-              setTouched(true);
-            }}
             placeholder="e.g. Full Stack Developer"
             autoCapitalize="words"
             maxLength={80}
             returnKeyType="done"
             onSubmitEditing={() => {
-              if (!problem && !offline) add();
+              if (!offline) void add();
             }}
             height={controls.formInputHeight}
-            error={touched && name.length > 0 ? problem : null}
           />
         </View>
         <Button
           label="Add"
           size="small"
           icon="plus"
-          onPress={add}
+          onPress={() => void add()}
           loading={create.isPending}
-          disabled={problem !== null || offline}
+          disabled={!formState.isValid || offline}
           style={styles.addButton}
         />
       </View>
@@ -136,12 +134,12 @@ function DesignationRow({ designation, divider }: { designation: Designation; di
         {
           text: 'Save',
           onPress: (value?: string) => {
-            const next = (value ?? '').trim();
-            const problem = nameProblem(next);
-            if (problem) {
-              toast.error(problem);
+            const parsed = designationName.safeParse(value ?? '');
+            if (!parsed.success) {
+              toast.error(parsed.error.issues[0]?.message ?? 'Check the name.');
               return;
             }
+            const next = parsed.data;
             if (next === designation.name) return;
             rename.mutate(
               { id: designation.id, name: next },

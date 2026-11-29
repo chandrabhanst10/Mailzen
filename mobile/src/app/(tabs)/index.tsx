@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { z } from 'zod';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppText } from '@/components/AppText';
 import { Badge } from '@/components/Badge';
 import { Banner } from '@/components/Banner';
@@ -11,15 +12,14 @@ import { PdfFileCard } from '@/components/PdfFileCard';
 import { Screen } from '@/components/Screen';
 import { Select } from '@/components/Select';
 import { SkeletonBlock } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { useDesignations, useMailConnection, useQuota, useTemplates } from '@/api/hooks';
 import { errorMessage } from '@/api/errors';
 import { formatLongDateIST } from '@/lib/format';
 import { useIsOffline } from '@/lib/netinfo';
 import { sendFormResetStore } from '@/lib/sendForm';
 import { colors, controls, type } from '@/theme/tokens';
-
-const emailSchema = z.email();
+import { sendSchema, type SendForm, type SendFormInput } from '@/validation/forms';
 
 export default function SendScreen() {
   const router = useRouter();
@@ -29,21 +29,15 @@ export default function SendScreen() {
   const designations = useDesignations();
   const templates = useTemplates();
 
-  const [hrEmail, setHrEmail] = useState('');
-  const [company, setCompany] = useState('');
-  const [designationId, setDesignationId] = useState<string | null>(null);
-  const [touched, setTouched] = useState({ email: false, company: false });
+  const { control, handleSubmit, reset, formState } = useForm<SendFormInput, unknown, SendForm>({
+    resolver: zodResolver(sendSchema),
+    defaultValues: { hrEmail: '', company: '', designationId: null },
+    mode: 'onTouched',
+  });
+  const designationId = useWatch({ control, name: 'designationId' });
 
-  useEffect(
-    () =>
-      sendFormResetStore.subscribe(() => {
-        setHrEmail('');
-        setCompany('');
-        setDesignationId(null);
-        setTouched({ email: false, company: false });
-      }),
-    [],
-  );
+  // Cleared after a successful send.
+  useEffect(() => sendFormResetStore.subscribe(() => reset()), [reset]);
 
   const options = useMemo(
     () =>
@@ -56,25 +50,16 @@ export default function SendScreen() {
   const selectedId = options.some((o) => o.value === designationId) ? designationId : null;
   const template = templates.data?.find((t) => t.designationId === selectedId) ?? null;
 
-  const emailError =
-    touched.email && !emailSchema.safeParse(hrEmail.trim()).success
-      ? 'Enter a valid email address.'
-      : null;
-  const companyError =
-    touched.company && company.trim().length === 0
-      ? 'Company name is required.'
-      : company.trim().length > 100
-        ? 'Use at most 100 characters.'
-        : null;
-
   const connected = connection.data?.connected === true;
-  const valid =
-    emailSchema.safeParse(hrEmail.trim()).success &&
-    company.trim().length > 0 &&
-    company.trim().length <= 100 &&
-    selectedId !== null &&
-    template !== null;
+  const valid = formState.isValid && selectedId !== null && template !== null;
   const canContinue = valid && connected && !offline;
+
+  const goToPreview = handleSubmit((v) =>
+    router.push({
+      pathname: '/preview',
+      params: { hrEmail: v.hrEmail, company: v.company, designationId: v.designationId },
+    }),
+  );
 
   const refreshing =
     quota.isRefetching ||
@@ -109,17 +94,7 @@ export default function SendScreen() {
                   ? 'Fill in the HR email, company and designation'
                   : undefined
           }
-          onPress={() =>
-            selectedId &&
-            router.push({
-              pathname: '/preview',
-              params: {
-                hrEmail: hrEmail.trim(),
-                company: company.trim(),
-                designationId: selectedId,
-              },
-            })
-          }
+          onPress={() => void goToPreview()}
         />
       }
     >
@@ -185,54 +160,56 @@ export default function SendScreen() {
       </Card>
 
       <View style={styles.form}>
-        <TextField
+        <FormTextField
+          control={control}
+          name="hrEmail"
           label="HR email"
-          value={hrEmail}
-          onChangeText={setHrEmail}
-          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
           placeholder="hr@company.com"
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
-          error={emailError}
         />
-        <TextField
+        <FormTextField
+          control={control}
+          name="company"
           label="Company name"
-          value={company}
-          onChangeText={setCompany}
-          onBlur={() => setTouched((t) => ({ ...t, company: true }))}
           placeholder="e.g. Acme Technologies"
           autoCapitalize="words"
           maxLength={100}
-          error={companyError}
         />
-        <Select
-          label="Designation"
-          placeholder={designations.isPending ? 'Loading…' : 'Choose a designation'}
-          value={selectedId}
-          options={options}
-          onChange={setDesignationId}
-          sheetTitle="Designations with a template"
-          empty={
-            <View style={styles.empty}>
-              <AppText weight="semibold" size={15}>
-                No templates yet
-              </AppText>
-              <AppText size={14} color={colors.textSecondary}>
-                Create a template in Settings to send applications.
-              </AppText>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.push('/templates')}
-                hitSlop={8}
-              >
-                <AppText weight="semibold" size={14} color={colors.primary}>
-                  Create a template in Settings
-                </AppText>
-              </Pressable>
-            </View>
-          }
+        <Controller
+          control={control}
+          name="designationId"
+          render={({ field }) => (
+            <Select
+              label="Designation"
+              placeholder={designations.isPending ? 'Loading…' : 'Choose a designation'}
+              value={selectedId}
+              options={options}
+              onChange={field.onChange}
+              sheetTitle="Designations with a template"
+              empty={
+                <View style={styles.empty}>
+                  <AppText weight="semibold" size={15}>
+                    No templates yet
+                  </AppText>
+                  <AppText size={14} color={colors.textSecondary}>
+                    Create a template in Settings to send applications.
+                  </AppText>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => router.push('/templates')}
+                    hitSlop={8}
+                  >
+                    <AppText weight="semibold" size={14} color={colors.primary}>
+                      Create a template in Settings
+                    </AppText>
+                  </Pressable>
+                </View>
+              }
+            />
+          )}
         />
       </View>
 

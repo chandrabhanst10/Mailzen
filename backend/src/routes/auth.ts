@@ -10,6 +10,16 @@ import {
   signAccessToken,
 } from '../services/tokens.js';
 import { logoutAll, setPassword } from '../services/users.js';
+import {
+  deleteAccount,
+  registerUser,
+  requestPasswordReset,
+  resetPassword,
+  toPublicUser,
+} from '../services/account.js';
+import type { Env } from '../config/env.js';
+import type { MailRelay } from '../services/mailRelay.js';
+import type { ResumeStorage } from '../services/storage.js';
 import { clientIp, currentUser, requireAuth } from '../middleware/auth.js';
 import { parseOrThrow } from '../middleware/validate.js';
 import type { RateLimits } from '../middleware/rateLimits.js';
@@ -23,6 +33,25 @@ const loginSchema = z.object({
   email: z.email().max(254),
   password: z.string().min(1).max(200),
   deviceName: z.string().trim().min(1).max(100),
+});
+const nameField = z
+  .string()
+  .trim()
+  .min(1, { error: 'Enter your name.' })
+  .max(80, { error: 'Name must be at most 80 characters.' });
+const registerSchema = z.object({
+  name: nameField,
+  email: z.email().max(254),
+  password: z.string().max(200),
+  deviceName: z.string().trim().min(1).max(100),
+});
+const updateMeSchema = z.object({ name: nameField });
+const deleteMeSchema = z.object({ password: z.string().min(1).max(200) });
+const forgotSchema = z.object({ email: z.email().max(254) });
+const resetSchema = z.object({
+  email: z.email().max(254),
+  code: z.string().regex(/^\d{6}$/, { error: 'The code has 6 digits.' }),
+  newPassword: z.string().max(200),
 });
 const refreshSchema = z.object({ refreshToken: z.string().min(10).max(200) });
 const changePasswordSchema = z.object({
@@ -46,9 +75,45 @@ const accountLocked = (lockUntil: Date): AppError =>
     lockUntil: lockUntil.toISOString(),
   });
 
-export function authRouter(jwtSecret: string, limits: RateLimits): Router {
+export interface AuthRouterDeps {
+  env: Env;
+  relay: MailRelay;
+  storage: ResumeStorage;
+  limits: RateLimits;
+}
+
+export function authRouter(deps: AuthRouterDeps): Router {
+  const { env, relay, storage, limits } = deps;
+  const jwtSecret = env.JWT_ACCESS_SECRET;
   const router = Router();
   const auth = requireAuth(jwtSecret);
+  const systemRelay =
+    env.APPS_SCRIPT_URL && env.APPS_SCRIPT_SECRET
+      ? { url: env.APPS_SCRIPT_URL, secret: env.APPS_SCRIPT_SECRET }
+      : null;
+
+  router.post('/register', limits.register, async (req, res) => {
+    if (!env.ALLOW_REGISTRATION) {
+      throw new AppError(403, 'REGISTRATION_CLOSED', 'New accounts cannot be created right now.');
+    }
+    const body = parseOrThrow(registerSchema, req.body);
+    const user = await registerUser(body.name, body.email, body.password);
+    await LoginEvent.create({
+      userId: user._id,
+      email: user.email,
+      success: true,
+      reason: 'ok',
+      deviceName: body.deviceName,
+      ip: clientIp(req),
+      at: new Date(),
+    });
+    const { refreshToken } = await createSession(user._id, body.deviceName);
+    res.status(201).json({
+      accessToken: signAccessToken(jwtSecret, user.id, user.tokenVersion),
+      refreshToken,
+      user: toPublicUser(user),
+    });
+  });
 
   router.post('/login', limits.login, async (req, res) => {
     const body = parseOrThrow(loginSchema, req.body);
@@ -102,7 +167,7 @@ export function authRouter(jwtSecret: string, limits: RateLimits): Router {
     res.json({
       accessToken: signAccessToken(jwtSecret, user.id, user.tokenVersion),
       refreshToken,
-      user: { email: user.email },
+      user: toPublicUser(user),
     });
   });
 
@@ -126,6 +191,45 @@ export function authRouter(jwtSecret: string, limits: RateLimits): Router {
 
   router.post('/logout-all', auth, async (_req, res) => {
     await logoutAll(currentUser(res)._id);
+    res.status(204).end();
+  });
+
+  router.get('/me', auth, (_req, res) => {
+    res.json({ user: toPublicUser(currentUser(res)) });
+  });
+
+  router.patch('/me', auth, async (req, res) => {
+    const body = parseOrThrow(updateMeSchema, req.body);
+    const user = currentUser(res);
+    user.name = body.name;
+    await user.save();
+    res.json({ user: toPublicUser(user) });
+  });
+
+  // Deleting the account needs the password again, so a stolen unlocked phone is not enough.
+  router.delete('/me', auth, async (req, res) => {
+    const body = parseOrThrow(deleteMeSchema, req.body);
+    const user = currentUser(res);
+    if (!(await verifyPassword(user.passwordHash, body.password))) {
+      throw new AppError(400, 'INVALID_CREDENTIALS', 'Password is incorrect.');
+    }
+    await deleteAccount(user._id, storage);
+    res.status(204).end();
+  });
+
+  router.post('/forgot-password', limits.forgotPassword, async (req, res) => {
+    const body = parseOrThrow(forgotSchema, req.body);
+    await requestPasswordReset(body.email, {
+      relay,
+      systemRelay,
+      senderName: env.SENDER_NAME,
+    });
+    res.status(202).json({ ok: true });
+  });
+
+  router.post('/reset-password', limits.resetPassword, async (req, res) => {
+    const body = parseOrThrow(resetSchema, req.body);
+    await resetPassword(body.email, body.code, body.newPassword);
     res.status(204).end();
   });
 

@@ -17,9 +17,16 @@ export const keys = {
   sends: (q: string, status: string) => ['sends', q, status] as const,
   sendsAll: ['sends'] as const,
   loginHistory: ['login-history'] as const,
+  me: ['me'] as const,
 };
 
 // ---------- reads ----------
+
+export const useMe = () =>
+  useQuery({
+    queryKey: keys.me,
+    queryFn: async () => (await apiRequest('/v1/auth/me', { schema: s.meResponse })).user,
+  });
 
 export const useQuota = () =>
   useQuery({
@@ -251,5 +258,42 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (v: { currentPassword: string; newPassword: string }) =>
       apiRequest('/v1/auth/change-password', { method: 'POST', body: { json: v } }),
+  });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { name: string }) =>
+      (
+        await apiRequest('/v1/auth/me', {
+          method: 'PATCH',
+          body: { json: v },
+          schema: s.meResponse,
+        })
+      ).user,
+    onSuccess: (user) => qc.setQueryData(keys.me, user),
+  });
+}
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (v: { password: string }) =>
+      apiRequest('/v1/auth/me', { method: 'DELETE', body: { json: v } }),
+  });
+}
+
+/** Signed-out calls: no access token is sent. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (v: { email: string }) =>
+      apiRequest('/v1/auth/forgot-password', { method: 'POST', auth: false, body: { json: v } }),
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (v: { email: string; code: string; newPassword: string }) =>
+      apiRequest('/v1/auth/reset-password', { method: 'POST', auth: false, body: { json: v } }),
   });
 }

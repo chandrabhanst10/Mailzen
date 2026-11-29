@@ -24,8 +24,9 @@ export interface RelaySendPayload {
   to: string;
   subject: string;
   body: string;
-  attachmentUrl: string;
-  attachmentName: string;
+  /** Optional: account emails (like reset codes) have no attachment. */
+  attachmentUrl?: string;
+  attachmentName?: string;
   senderName: string;
 }
 

@@ -47,6 +47,8 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="forgot-password" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && locked} redirectTo={signedIn ? '/' : '/login'}>
         <Stack.Screen name="lock" options={{ animation: 'fade', gestureEnabled: false }} />
@@ -59,6 +61,7 @@ function RootNavigator() {
         <Stack.Screen name="templates/[id]" />
         <Stack.Screen name="mail-connection" />
         <Stack.Screen name="security" />
+        <Stack.Screen name="profile" />
       </Stack.Protected>
     </Stack>
   );

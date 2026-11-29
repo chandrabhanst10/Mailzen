@@ -37,9 +37,17 @@ components:
       type: object
       required: [accessToken, refreshToken]
       properties:
-        accessToken: { type: string, description: HS256 JWT, 15 minutes }
+        accessToken: { type: string, description: 'HS256 JWT, 15 minutes' }
         refreshToken:
-          { type: string, description: 48 random bytes base64url, 30 days, rotated on use }
+          { type: string, description: '48 random bytes base64url, 30 days, rotated on use' }
+    User:
+      type: object
+      required: [id, name, email, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string, description: 'Empty for accounts made by seed-user' }
+        email: { type: string, format: email }
+        createdAt: { type: string, format: date-time }
     Designation:
       type: object
       properties:
@@ -146,6 +154,112 @@ paths:
           }
         '503': { $ref: '#/components/responses/Error' }
 
+  /v1/auth/register:
+    post:
+      summary: Create an account and sign in (5 per hour per IP)
+      description: Refused with REGISTRATION_CLOSED when ALLOW_REGISTRATION=false. Password policy as change-password.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, deviceName]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                deviceName: { type: string, maxLength: 100 }
+      responses:
+        '201':
+          description: Account created and signed in
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Tokens'
+                  - type: object
+                    properties: { user: { $ref: '#/components/schemas/User' } }
+        '400': { description: VALIDATION_ERROR or WEAK_PASSWORD }
+        '403': { description: REGISTRATION_CLOSED }
+        '409': { description: EMAIL_TAKEN }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/auth/me:
+    get:
+      summary: The signed-in account
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update the profile (the name is the From name on sent emails)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, minLength: 1, maxLength: 80 } }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete the account and all its data, including stored resumes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties: { password: { type: string } }
+      responses:
+        '204': { description: Deleted }
+        '400': { description: INVALID_CREDENTIALS }
+  /v1/auth/forgot-password:
+    post:
+      summary: Email a 6-digit reset code (5 per 15 min per IP)
+      description: Always 202, whether or not the email has an account. The code expires in 15 minutes; at most one mail per minute. Sent through the server's own relay (APPS_SCRIPT_URL / APPS_SCRIPT_SECRET).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        '202': { description: Accepted }
+        '503': { description: RESET_UNAVAILABLE (the server has no relay of its own) }
+  /v1/auth/reset-password:
+    post:
+      summary: Set a new password with the emailed code (10 per 15 min per IP)
+      description: 5 wrong codes burn the code. Success signs out every device.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, newPassword]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Password changed }
+        '400': { description: 'INVALID_RESET_CODE, WEAK_PASSWORD or VALIDATION_ERROR' }
   /v1/auth/login:
     post:
       summary: Sign in (10 per 15 min per IP)
@@ -171,7 +285,7 @@ paths:
                 allOf:
                   - $ref: '#/components/schemas/Tokens'
                   - type: object
-                    properties: { user: { type: object, properties: { email: { type: string } } } }
+                    properties: { user: { $ref: '#/components/schemas/User' } }
         '400': { $ref: '#/components/responses/Error' }
         '401':
           {
@@ -261,8 +375,7 @@ paths:
         '204': { description: Changed }
         '400':
           {
-            description: INVALID_CREDENTIALS,
-            WEAK_PASSWORD or VALIDATION_ERROR,
+            description: 'INVALID_CREDENTIALS, WEAK_PASSWORD or VALIDATION_ERROR',
             content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
           }
 
@@ -481,8 +594,7 @@ paths:
           }
         '400':
           {
-            description: RESUME_REQUIRED,
-            RESUME_INVALID or VALIDATION_ERROR,
+            description: 'RESUME_REQUIRED, RESUME_INVALID or VALIDATION_ERROR',
             content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
           }
         '404':

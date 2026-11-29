@@ -89,7 +89,7 @@ export async function rotateRefreshToken(refreshToken: string): Promise<IssuedRe
   const revokeFamily = async (): Promise<never> => {
     await Session.updateMany(
       { familyId: existing.familyId, revokedAt: null },
-      { $set: { revokedAt: now } },
+      { $set: { revokedAt: now, revokedReason: 'reuse' } },
     );
     throw new AppError(
       401,
@@ -98,13 +98,17 @@ export async function rotateRefreshToken(refreshToken: string): Promise<IssuedRe
     );
   };
 
-  if (existing.revokedAt !== null) return revokeFamily();
+  if (existing.revokedAt !== null) {
+    // Signed out, or ended by a password change / logout-all: not a replay.
+    if (existing.revokedReason === 'logout') throw invalidRefresh();
+    return revokeFamily();
+  }
   if (existing.expiresAt.getTime() <= now.getTime()) throw invalidRefresh();
 
   // Atomic claim: only one request can revoke (and therefore rotate) this token.
   const claimed = await Session.findOneAndUpdate(
     { _id: existing._id, revokedAt: null },
-    { $set: { revokedAt: now, lastUsedAt: now } },
+    { $set: { revokedAt: now, revokedReason: 'rotated', lastUsedAt: now } },
     { returnDocument: 'after' },
   );
   if (!claimed) return revokeFamily();
@@ -118,6 +122,6 @@ export async function revokeSessionByToken(
 ): Promise<void> {
   await Session.updateOne(
     { userId, refreshTokenHash: hashToken(refreshToken), revokedAt: null },
-    { $set: { revokedAt: new Date() } },
+    { $set: { revokedAt: new Date(), revokedReason: 'logout' } },
   );
 }

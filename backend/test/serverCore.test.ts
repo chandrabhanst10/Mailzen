@@ -8,9 +8,10 @@ import { redactPaths } from '../src/logger.js';
 import { startTestDb, stopTestDb } from './helpers/db.js';
 import { disconnectDb } from '../src/db/connect.js';
 import { errCode } from './helpers/http.js';
+import { FakeStorage } from './helpers/fakes.js';
 
 describe('server core', () => {
-  const app = createApp({ env: getEnv() });
+  const app = createApp({ env: getEnv(), storage: new FakeStorage() });
 
   beforeAll(startTestDb);
   afterAll(stopTestDb);

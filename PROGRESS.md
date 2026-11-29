@@ -11,6 +11,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 05 | Designations CRUD | ✅ (live pending) | 8ec06bf | v0.05 | lint, typecheck, 34 tests |
 | 06 | PDF safety + Cloudinary | ✅ (live pending) | 7b93a69 | v0.06 | lint, typecheck, 45 tests |
 | 07 | Templates CRUD | ✅ (live pending) | 62b27c9 | v0.07 | lint, typecheck, 51 tests |
+| 08 | Apps Script relay + mail connection | ✅ (live pending) | 0e0c750 | v0.08 | lint, typecheck, 60 tests |
 
 ## Blocked
 
@@ -26,3 +27,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`
 - [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
 - [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
+- [ ] 09 one live test mail with the PDF reaches `LIVE_TEST_RECIPIENT` (user confirms); resending the same `clientRequestId` creates no second mail

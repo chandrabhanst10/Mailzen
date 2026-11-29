@@ -14,6 +14,8 @@ import { templatesRouter } from './routes/templates.js';
 import type { ResumeStorage } from './services/storage.js';
 import type { MailRelay } from './services/mailRelay.js';
 import { mailConnectionRouter } from './routes/mailConnection.js';
+import { mailRouter } from './routes/mail.js';
+import { sendsRouter } from './routes/sends.js';
 
 export interface AppDeps {
   env: Env;
@@ -47,11 +49,18 @@ export function createApp(deps: AppDeps): Express {
   app.use(express.json({ limit: '20kb' }));
 
   const auth = requireAuth(env.JWT_ACCESS_SECRET);
+  const quotaDeps = {
+    relay,
+    encryptionKey: env.ENCRYPTION_KEY,
+    dailyLimit: env.DAILY_SEND_LIMIT,
+  };
   app.use('/v1/auth', authRouter(env.JWT_ACCESS_SECRET, limits));
   app.use('/v1/security', auth, securityRouter());
   app.use('/v1/designations', auth, designationsRouter());
-  app.use('/v1/templates', auth, templatesRouter(storage));
+  app.use('/v1/templates', auth, templatesRouter(storage, quotaDeps));
   app.use('/v1/mail-connection', auth, mailConnectionRouter(relay, env.ENCRYPTION_KEY));
+  app.use('/v1/mail', auth, mailRouter(quotaDeps));
+  app.use('/v1/sends', auth, sendsRouter({ ...quotaDeps, limits }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

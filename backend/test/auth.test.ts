@@ -102,6 +102,33 @@ describe('auth', () => {
     expect(errCode(afterReuse)).toBe('TOKEN_REUSED');
   });
 
+  it('does not count refreshes against the sign-in rate limit', async () => {
+    const app = buildApp();
+    let { refreshToken } = await seedAndLogin(app);
+    for (let i = 0; i < 12; i++) {
+      const res = await request(app).post('/v1/auth/refresh').send({ refreshToken });
+      expect(res.status).toBe(200);
+      refreshToken = str(res.body, 'refreshToken');
+    }
+    const login = await request(app)
+      .post('/v1/auth/login')
+      .send({ email: TEST_EMAIL, password: TEST_PASSWORD, deviceName: device });
+    expect(login.status).toBe(200);
+  });
+
+  it('limits sign-in attempts to 10 per 15 minutes per IP', async () => {
+    const app = buildApp();
+    await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+    for (let i = 0; i < 10; i++) {
+      await request(app)
+        .post('/v1/auth/login')
+        .send({ email: 'nobody@example.com', password: 'x', deviceName: device });
+    }
+    const res = await login(app, TEST_PASSWORD);
+    expect(res.status).toBe(429);
+    expect(errCode(res)).toBe('RATE_LIMITED');
+  });
+
   it('rejects an unknown or expired refresh token', async () => {
     const app = buildApp();
     const { refreshToken } = await seedAndLogin(app);

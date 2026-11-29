@@ -1,92 +1,33 @@
-import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { FormTextField } from '@/components/FormTextField';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonBlock } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Toast';
-import { errorMessage, isApiError } from '@/api/errors';
+import { errorMessage } from '@/api/errors';
 import { useDeleteAccount, useMe, useUpdateProfile } from '@/api/hooks';
+import type { AuthUser } from '@/api/schemas';
 import { useAuth } from '@/lib/auth';
 import { formatDateTimeIST } from '@/lib/format';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, controls } from '@/theme/tokens';
+import {
+  deleteAccountSchema,
+  profileSchema,
+  type DeleteAccountForm,
+  type ProfileForm,
+} from '@/validation/forms';
 
 export default function ProfileScreen() {
-  const toast = useToast();
-  const offline = useIsOffline();
-  const { endLocalSession } = useAuth();
   const me = useMe();
-  const update = useUpdateProfile();
-  const del = useDeleteAccount();
-  // null = the field still shows the saved name.
-  const [draftName, setDraftName] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [password, setPassword] = useState('');
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-
-  const savedName = me.data?.name ?? '';
-  const name = draftName ?? savedName;
-  const dirty = draftName !== null && draftName.trim() !== savedName;
-
-  const saveName = () => {
-    const trimmed = name.trim();
-    if (trimmed.length === 0) {
-      setNameError('Enter your name.');
-      return;
-    }
-    setNameError(null);
-    update.mutate(
-      { name: trimmed },
-      {
-        onSuccess: () => {
-          setDraftName(null);
-          toast.success('Name saved');
-        },
-        onError: (err) => setNameError(errorMessage(err)),
-      },
-    );
-  };
-
-  const confirmDelete = () => {
-    setPasswordError(null);
-    if (password.length === 0) {
-      setPasswordError('Enter your password to confirm.');
-      return;
-    }
-    Alert.alert(
-      'Delete your account?',
-      'Your designations, templates, resumes and send history are deleted for good. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account',
-          style: 'destructive',
-          onPress: () =>
-            del.mutate(
-              { password },
-              {
-                onSuccess: () => {
-                  toast.success('Your account was deleted');
-                  void endLocalSession();
-                },
-                onError: (err) => {
-                  if (isApiError(err) && err.code === 'INVALID_CREDENTIALS') {
-                    setPasswordError(err.message);
-                  } else toast.error(errorMessage(err));
-                },
-              },
-            ),
-        },
-      ],
-    );
-  };
-
   return (
     <Screen header={<ScreenHeader title="Profile" />}>
       {me.isError ? (
@@ -97,76 +38,140 @@ export default function ProfileScreen() {
           onAction={() => void me.refetch()}
         />
       ) : null}
-
       <View>
         <SectionHeader title="Your details" />
         <Card style={styles.form}>
-          {me.isPending ? (
-            <SkeletonBlock width={200} height={16} />
+          {me.data ? (
+            // Keyed so the form starts from the saved name.
+            <DetailsForm key={me.data.name} user={me.data} />
           ) : (
-            <>
-              <TextField
-                label="Full name"
-                value={name}
-                onChangeText={setDraftName}
-                placeholder="Your name"
-                autoCapitalize="words"
-                textContentType="name"
-                height={controls.formInputHeight}
-                hint="Shown as the sender name on your emails."
-                error={nameError}
-              />
-              <Button
-                label="Save name"
-                size="small"
-                onPress={saveName}
-                loading={update.isPending}
-                disabled={!dirty || offline}
-              />
-              <View style={styles.readOnly}>
-                <AppText size={13} color={colors.textMuted}>
-                  Email
-                </AppText>
-                <AppText size={15}>{me.data?.email}</AppText>
-              </View>
-              {me.data ? (
-                <AppText size={12} color={colors.textMuted}>
-                  Member since {formatDateTimeIST(me.data.createdAt)}
-                </AppText>
-              ) : null}
-            </>
+            <SkeletonBlock width={200} height={16} />
           )}
         </Card>
       </View>
-
-      <View>
-        <SectionHeader title="Delete account" />
-        <Card style={styles.form}>
-          <AppText size={14} color={colors.textSecondary}>
-            Deletes your account and everything in it, including stored resumes. Emails already sent
-            stay in your Gmail.
-          </AppText>
-          <TextField
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureToggle
-            autoCapitalize="none"
-            autoCorrect={false}
-            textContentType="password"
-            height={controls.formInputHeight}
-            error={passwordError}
-          />
-          <Button
-            label="Delete my account"
-            variant="danger-outline"
-            onPress={confirmDelete}
-            loading={del.isPending}
-            disabled={offline}
-          />
-        </Card>
-      </View>
+      <DeleteAccount />
     </Screen>
+  );
+}
+
+function DetailsForm({ user }: { user: AuthUser }) {
+  const toast = useToast();
+  const offline = useIsOffline();
+  const update = useUpdateProfile();
+  const { control, handleSubmit, setError, formState } = useForm<ProfileForm>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: user.name },
+    mode: 'onChange',
+  });
+
+  const save = handleSubmit((v) =>
+    update.mutate(v, {
+      onSuccess: () => toast.success('Name saved'),
+      onError: (err) => {
+        if (!setServerFieldError(err, setError, { VALIDATION_ERROR: 'name' })) {
+          toast.error(errorMessage(err));
+        }
+      },
+    }),
+  );
+
+  return (
+    <>
+      <FormTextField
+        control={control}
+        name="name"
+        label="Full name"
+        placeholder="Your name"
+        autoCapitalize="words"
+        textContentType="name"
+        height={controls.formInputHeight}
+        hint="Shown as the sender name on your emails."
+        returnKeyType="done"
+        onSubmitEditing={() => void save()}
+      />
+      <Button
+        label="Save name"
+        size="small"
+        onPress={() => void save()}
+        loading={update.isPending}
+        disabled={!formState.isDirty || offline}
+      />
+      <View style={styles.readOnly}>
+        <AppText size={13} color={colors.textMuted}>
+          Email
+        </AppText>
+        <AppText size={15}>{user.email}</AppText>
+      </View>
+      <AppText size={12} color={colors.textMuted}>
+        Member since {formatDateTimeIST(user.createdAt)}
+      </AppText>
+    </>
+  );
+}
+
+function DeleteAccount() {
+  const toast = useToast();
+  const offline = useIsOffline();
+  const { endLocalSession } = useAuth();
+  const del = useDeleteAccount();
+  const { control, handleSubmit, setError } = useForm<DeleteAccountForm>({
+    resolver: zodResolver(deleteAccountSchema),
+    defaultValues: { password: '' },
+  });
+
+  const confirmDelete = handleSubmit((v) =>
+    Alert.alert(
+      'Delete your account?',
+      'Your designations, templates, resumes and send history are deleted for good. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () =>
+            del.mutate(v, {
+              onSuccess: () => {
+                toast.success('Your account was deleted');
+                void endLocalSession();
+              },
+              onError: (err) => {
+                if (!setServerFieldError(err, setError, { INVALID_CREDENTIALS: 'password' })) {
+                  toast.error(errorMessage(err));
+                }
+              },
+            }),
+        },
+      ],
+    ),
+  );
+
+  return (
+    <View>
+      <SectionHeader title="Delete account" />
+      <Card style={styles.form}>
+        <AppText size={14} color={colors.textSecondary}>
+          Deletes your account and everything in it, including stored resumes. Emails already sent
+          stay in your Gmail.
+        </AppText>
+        <FormTextField
+          control={control}
+          name="password"
+          label="Password"
+          secureToggle
+          autoCapitalize="none"
+          autoCorrect={false}
+          textContentType="password"
+          height={controls.formInputHeight}
+        />
+        <Button
+          label="Delete my account"
+          variant="danger-outline"
+          onPress={() => void confirmDelete()}
+          loading={del.isPending}
+          disabled={offline}
+        />
+      </Card>
+    </View>
   );
 }
 

@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
+import { FormTextField } from '@/components/FormTextField';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { TextField } from '@/components/TextField';
 import { useToast } from '@/components/Toast';
-import { errorMessage, isApiError } from '@/api/errors';
+import { errorMessage } from '@/api/errors';
 import { useForgotPassword, useResetPassword } from '@/api/hooks';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors } from '@/theme/tokens';
-
-const emailSchema = z.email('Enter a valid email address.');
+import { forgotSchema, resetSchema, type ForgotForm, type ResetForm } from '@/validation/forms';
 
 /** Step 1: ask for a code by email. Step 2: enter the code and a new password. */
 export default function ForgotPasswordScreen() {
@@ -23,32 +24,27 @@ export default function ForgotPasswordScreen() {
   const offline = useIsOffline();
   const forgot = useForgotPassword();
   const reset = useResetPassword();
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<{
-    email?: string;
-    code?: string;
-    password?: string;
-    confirm?: string;
-  }>({});
+  const [email, setEmail] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const requestCode = () => {
-    const parsed = emailSchema.safeParse(email.trim());
-    if (!parsed.success) {
-      setErrors({ email: parsed.error.issues[0]?.message });
-      return;
-    }
-    setErrors({});
+  const emailForm = useForm<ForgotForm>({
+    resolver: zodResolver(forgotSchema),
+    defaultValues: { email: '' },
+    mode: 'onTouched',
+  });
+  const resetForm = useForm<ResetForm>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { code: '', newPassword: '', confirm: '' },
+    mode: 'onTouched',
+  });
+
+  const sendCode = (to: string) => {
     setProblem(null);
     forgot.mutate(
-      { email: parsed.data },
+      { email: to },
       {
         onSuccess: () => {
-          setStep('code');
+          setEmail(to);
           toast.success('If that email has an account, a code is on its way.');
         },
         onError: (err) => setProblem(errorMessage(err)),
@@ -56,48 +52,45 @@ export default function ForgotPasswordScreen() {
     );
   };
 
-  const submitReset = () => {
-    const next: typeof errors = {};
-    if (!/^\d{6}$/.test(code)) next.code = 'Enter the 6-digit code from the email.';
-    if (password.length < 8) next.password = 'At least 8 characters.';
-    if (password !== confirm) next.confirm = 'Passwords do not match.';
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
+  const requestCode = emailForm.handleSubmit((v) => sendCode(v.email));
+
+  const submitReset = resetForm.handleSubmit((v) => {
+    if (!email) return;
     setProblem(null);
     reset.mutate(
-      { email: email.trim(), code, newPassword: password },
+      { email, code: v.code, newPassword: v.newPassword },
       {
         onSuccess: () => {
           toast.success('Password changed. Sign in with your new password.');
           router.back();
         },
         onError: (err) => {
-          if (isApiError(err) && err.code === 'INVALID_RESET_CODE')
-            setErrors({ code: err.message });
-          else if (isApiError(err) && err.code === 'WEAK_PASSWORD') {
-            setErrors({ password: err.message });
-          } else setProblem(errorMessage(err));
+          const onField = setServerFieldError(err, resetForm.setError, {
+            INVALID_RESET_CODE: 'code',
+            WEAK_PASSWORD: 'newPassword',
+          });
+          if (!onField) setProblem(errorMessage(err));
         },
       },
     );
-  };
+  });
 
   return (
     <Screen header={<ScreenHeader title="Reset password" />} edges={['top', 'bottom']}>
       <AppText size={15} color={colors.textSecondary}>
-        {step === 'email'
+        {email === null
           ? 'Enter the email you signed up with. We will send you a 6-digit code.'
-          : `Enter the code sent to ${email.trim()}. It expires in 15 minutes.`}
+          : `Enter the code sent to ${email}. It expires in 15 minutes.`}
       </AppText>
 
       {problem ? <Banner tone="danger" message={problem} /> : null}
 
-      {step === 'email' ? (
+      {email === null ? (
         <View style={styles.form}>
-          <TextField
+          <FormTextField
+            control={emailForm.control}
+            name="email"
             label="Email"
-            value={email}
-            onChangeText={setEmail}
             placeholder="you@gmail.com"
             autoCapitalize="none"
             autoCorrect={false}
@@ -105,55 +98,54 @@ export default function ForgotPasswordScreen() {
             textContentType="username"
             autoComplete="email"
             returnKeyType="send"
-            onSubmitEditing={requestCode}
-            error={errors.email}
+            onSubmitEditing={() => void requestCode()}
           />
           <Button
             label="Send code"
-            onPress={requestCode}
+            onPress={() => void requestCode()}
             loading={forgot.isPending}
             disabled={offline}
           />
         </View>
       ) : (
         <View style={styles.form}>
-          <TextField
+          <FormTextField
+            control={resetForm.control}
+            name="code"
             label="Code"
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
             placeholder="123456"
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
-            error={errors.code}
+            transform={(v) => v.replace(/\D/g, '').slice(0, 6)}
           />
-          <TextField
+          <FormTextField
+            control={resetForm.control}
+            name="newPassword"
             label="New password"
-            value={password}
-            onChangeText={setPassword}
             secureToggle
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="newPassword"
             autoComplete="new-password"
+            returnKeyType="next"
+            onSubmitEditing={() => resetForm.setFocus('confirm')}
             hint="At least 8 characters. Common passwords are blocked."
-            error={errors.password}
           />
-          <TextField
+          <FormTextField
+            control={resetForm.control}
+            name="confirm"
             label="Confirm new password"
-            value={confirm}
-            onChangeText={setConfirm}
             secureToggle
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="newPassword"
             returnKeyType="go"
-            onSubmitEditing={submitReset}
-            error={errors.confirm}
+            onSubmitEditing={() => void submitReset()}
           />
           <Button
             label="Set new password"
-            onPress={submitReset}
+            onPress={() => void submitReset()}
             loading={reset.isPending}
             disabled={offline}
           />
@@ -161,7 +153,7 @@ export default function ForgotPasswordScreen() {
             label="Send a new code"
             variant="secondary"
             size="small"
-            onPress={requestCode}
+            onPress={() => sendCode(email)}
             loading={forgot.isPending}
             disabled={offline}
           />

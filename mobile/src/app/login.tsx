@@ -1,23 +1,20 @@
-import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppIcon } from '@/components/AppIcon';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { isApiError, errorMessage } from '@/api/errors';
 import { useAuth } from '@/lib/auth';
 import { formatTimeIST } from '@/lib/format';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, spacing } from '@/theme/tokens';
-
-const formSchema = z.object({
-  email: z.email('Enter a valid email address.'),
-  password: z.string().min(1, 'Enter your password.'),
-});
+import { loginSchema, type LoginForm } from '@/validation/forms';
 
 type Problem =
   | { kind: 'attempts'; left: number }
@@ -28,29 +25,17 @@ export default function LoginScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
   const offline = useIsOffline();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [problem, setProblem] = useState<Problem | null>(null);
-  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const { control, handleSubmit, setFocus, resetField, formState } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+    mode: 'onTouched',
+  });
 
-  const submit = async () => {
-    const parsed = formSchema.safeParse({ email: email.trim(), password });
-    if (!parsed.success) {
-      const errs: { email?: string; password?: string } = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0];
-        if (key === 'email' || key === 'password') errs[key] ??= issue.message;
-      }
-      setFieldErrors(errs);
-      return;
-    }
-    setFieldErrors({});
+  const submit = handleSubmit(async (values) => {
     setProblem(null);
-    setBusy(true);
     try {
-      await signIn(parsed.data.email, parsed.data.password);
+      await signIn(values.email, values.password);
     } catch (err: unknown) {
       if (
         isApiError(err) &&
@@ -67,11 +52,9 @@ export default function LoginScreen() {
       } else {
         setProblem({ kind: 'error', message: errorMessage(err) });
       }
-      setPassword('');
-    } finally {
-      setBusy(false);
+      resetField('password');
     }
-  };
+  });
 
   return (
     <Screen padding={spacing.screenLogin} edges={['top', 'bottom']}>
@@ -105,10 +88,10 @@ export default function LoginScreen() {
       {problem?.kind === 'error' ? <Banner tone="danger" message={problem.message} /> : null}
 
       <View style={styles.form}>
-        <TextField
+        <FormTextField
+          control={control}
+          name="email"
           label="Email"
-          value={email}
-          onChangeText={setEmail}
           placeholder="you@gmail.com"
           autoCapitalize="none"
           autoCorrect={false}
@@ -116,14 +99,12 @@ export default function LoginScreen() {
           textContentType="username"
           autoComplete="email"
           returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          error={fieldErrors.email}
+          onSubmitEditing={() => setFocus('password')}
         />
-        <TextField
-          ref={passwordRef}
+        <FormTextField
+          control={control}
+          name="password"
           label="Password"
-          value={password}
-          onChangeText={setPassword}
           placeholder="Your password"
           secureToggle
           autoCapitalize="none"
@@ -132,12 +113,11 @@ export default function LoginScreen() {
           autoComplete="current-password"
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
-          error={fieldErrors.password}
         />
         <Button
           label="Sign in"
           onPress={() => void submit()}
-          loading={busy}
+          loading={formState.isSubmitting}
           disabled={offline}
           accessibilityHint={offline ? "You're offline" : undefined}
         />

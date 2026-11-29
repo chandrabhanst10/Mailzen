@@ -6,7 +6,7 @@ Enter an HR email, a company name and a designation. The app picks that designat
 
 - **Backend:** Node.js 22 + Express 5 + TypeScript on Render (free), MongoDB Atlas M0, Cloudinary (private resume PDFs).
 - **Mail:** Render's free tier blocks SMTP, so mail goes through a **Google Apps Script web app** (`apps-script/Code.gs`) that calls `GmailApp.sendEmail` as you. Sent mails appear in your Gmail **Sent** folder.
-- **Mobile:** Expo SDK 58, Expo Router, React Query, SecureStore (Keychain), Face ID / passcode app lock.
+- **Mobile:** Expo SDK 58, Expo Router, React Query, one **axios** instance for every API call (token, refresh, retry), **react-hook-form + zod** for every form (`mobile/src/validation/forms.ts`), SecureStore (Keychain), Face ID / passcode app lock.
 - **Cost:** ₹0. Every service runs on its free tier.
 
 ## Screens

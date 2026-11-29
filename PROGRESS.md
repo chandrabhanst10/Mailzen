@@ -25,6 +25,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 19 | README | ✅ | b3a8f9a | v0.19 | docs only; both packages re-checked on main |
 | 20 | Final run | ✅ (live pending) | see git log | v0.20 | backend 85 tests, 92.72% lines, audit 0 high; mobile tsc, lint, doctor 20/20, export ios, audit 0 high |
 | 21 | Full auth: sign-up, profile, forgot/reset password, delete account (user request, beyond the spec) | ✅ (reset mail live pending) | see git log | v0.21 | backend 104 tests, 93.1% lines; mobile tsc, lint, export ios; 38-step curl E2E + 9-step app-client E2E |
+| 22 | axios API client + react-hook-form/zod forms (user request) | ✅ | see git log | v0.22 | mobile tsc, lint, export ios; 29-step axios + schema harness against the real backend (incl. real Cloudinary multipart upload) |
 
 ## Blocked
 
@@ -41,10 +42,12 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
 - [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
 - [ ] 13 user opens the app in Expo Go and sends one test mail to themselves
-- [ ] 21 user redeploys the new `Code.gs`; "Forgot password?" in the app emails a code to `LIVE_TEST_RECIPIENT` and the code sets a new password
+- [x] 21 reset email live: relay ping OK (quota 100); `POST /v1/auth/forgot-password` for an account on `LIVE_TEST_RECIPIENT` → 202, no relay error, quota 100 → 98; the user confirmed the code email arrived (2026-11-29). Finishing the reset with the emailed code was skipped at the user's choice (covered by tests).
 - [ ] 09 one live test mail with the PDF reaches `LIVE_TEST_RECIPIENT` (user confirms); resending the same `clientRequestId` creates no second mail
 
 ## Notes
+
+- **Feature 22 (2026-11-29, user request):** `mobile/src/api/client.ts` is now one axios instance (`api`): base URL, 60 s timeout, Bearer token in a request interceptor, a response interceptor that does one shared refresh on 401 and replays the request, one retry on network failure, slow-request banner, errors mapped to `ApiError`. `apiRequest()` keeps its signature (now on axios + zod response check), so hooks did not change. Every form uses react-hook-form with zod schemas from `mobile/src/validation/forms.ts` (limits mirror the backend) via `@hookform/resolvers`; server error codes are put on the matching field (`setServerFieldError`). Versions: axios 1.21.1, react-hook-form 7.92.0, @hookform/resolvers 7.0.6 (newest release older than two weeks; 7.0.9 was 5 days old). Also fixed: `TextField` let a caller's `onBlur` replace its own, so the focus border stuck after leaving a field. Harness (real `client.ts` + `forms.ts`, keychain stubbed, real backend + Cloudinary): 29/29; server log shows exactly 1 refresh for 3 parallel expired-token requests.
 
 - **Feature 21 (2026-11-29, user request):** the spec was single-user; the user asked for full authentication. Added `POST /v1/auth/register`, `GET/PATCH/DELETE /v1/auth/me`, `POST /v1/auth/forgot-password`, `POST /v1/auth/reset-password`, and the Create account, Forgot password and Profile screens. All data was already scoped by `userId`, so accounts are isolated. `ALLOW_REGISTRATION=false` closes sign-up. The account name is now the From name (env `SENDER_NAME` is the fallback). Sessions record why they ended (`rotated` / `logout` / `reuse`), so a signed-out token gives `INVALID_REFRESH_TOKEN` instead of a false `TOKEN_REUSED`. `npm run reset-password` takes an email. Reset emails need `Code.gs` redeployed (attachment now optional) and `APPS_SCRIPT_URL` / `APPS_SCRIPT_SECRET` on Render.
 - **Feature 21 E2E (in-memory DB, real server on :4100):** 38/38 curl checks: register, duplicate, weak password, /me, rename, no/bad/expired token, refresh rotation, reuse → family revoked, wrong-password countdown, logout, second device unaffected, forgot (relay off → 503), change-password ends old tokens, login history, logout-all, delete account. App client (real `client.ts`, keychain stubbed): 9/9 — 3 parallel requests with an expired token make exactly 1 refresh call; a refused refresh wipes the tokens and signals the login screen.

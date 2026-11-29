@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import * as DocumentPicker from 'expo-document-picker';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -12,7 +14,7 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Select } from '@/components/Select';
 import { SkeletonList } from '@/components/Skeleton';
-import { TextField } from '@/components/TextField';
+import { FormTextField } from '@/components/FormTextField';
 import { useToast } from '@/components/Toast';
 import { errorMessage } from '@/api/errors';
 import {
@@ -21,14 +23,20 @@ import {
   useSaveTemplate,
   useSendTestMail,
   useTemplate,
-  type PickedPdf,
 } from '@/api/hooks';
 import type { Template } from '@/api/schemas';
+import { setServerFieldError } from '@/lib/formErrors';
 import { useIsOffline } from '@/lib/netinfo';
 import { colors, controls, radius } from '@/theme/tokens';
+import {
+  LIMITS,
+  pickedPdf,
+  templateSchema,
+  type TemplateForm,
+  type TemplateFormInput,
+} from '@/validation/forms';
 
 const TOKEN = '{{company}}';
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 function param(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -84,13 +92,22 @@ function Editor({
   const testMail = useSendTestMail();
 
   const isNew = template === null;
-  const [designationId, setDesignationId] = useState<string | null>(
-    template?.designationId ?? initialDesignationId,
-  );
-  const [subject, setSubject] = useState(template?.subject ?? '');
-  const [body, setBody] = useState(template?.body ?? '');
+  const { control, handleSubmit, setValue, setError, reset, formState } = useForm<
+    TemplateFormInput,
+    unknown,
+    TemplateForm
+  >({
+    resolver: zodResolver(templateSchema(isNew)),
+    defaultValues: {
+      designationId: template?.designationId ?? initialDesignationId,
+      subject: template?.subject ?? '',
+      body: template?.body ?? '',
+      resume: null,
+    },
+    mode: 'onTouched',
+  });
+  const [subject, body, picked] = useWatch({ control, name: ['subject', 'body', 'resume'] });
   const [selection, setSelection] = useState({ start: body.length, end: body.length });
-  const [picked, setPicked] = useState<PickedPdf | null>(null);
 
   const options = useMemo(
     () =>
@@ -100,24 +117,12 @@ function Editor({
     [designations.data, template?.designationId],
   );
 
-  const dirty =
-    isNew ||
-    picked !== null ||
-    subject !== template.subject ||
-    body !== template.body ||
-    designationId !== template.designationId;
-  const valid =
-    designationId !== null &&
-    subject.trim().length > 0 &&
-    subject.trim().length <= 200 &&
-    body.length > 0 &&
-    body.length <= 5000 &&
-    (!isNew || picked !== null);
+  const dirty = isNew || formState.isDirty;
 
   const insertToken = () => {
     const next = body.slice(0, selection.start) + TOKEN + body.slice(selection.end);
-    if (next.length > 5000) return;
-    setBody(next);
+    if (next.length > LIMITS.body) return;
+    setValue('body', next, { shouldDirty: true, shouldValidate: formState.touchedFields.body });
     const cursor = selection.start + TOKEN.length;
     setSelection({ start: cursor, end: cursor });
   };
@@ -132,40 +137,50 @@ function Editor({
     const asset = result.assets[0];
     if (!asset) return;
     if (asset.mimeType && asset.mimeType !== 'application/pdf') {
-      toast.error('Choose a PDF file.');
+      setError('resume', { type: 'type', message: 'Choose a PDF file.' });
       return;
     }
-    if ((asset.size ?? 0) > MAX_PDF_BYTES) {
-      toast.error('The resume must be 5 MB or smaller.');
+    const file = pickedPdf.safeParse({ uri: asset.uri, name: asset.name, size: asset.size ?? 0 });
+    if (!file.success) {
+      setError('resume', { type: 'size', message: file.error.issues[0]?.message });
       return;
     }
-    setPicked({ uri: asset.uri, name: asset.name, size: asset.size ?? 0 });
+    setValue('resume', file.data, { shouldDirty: true, shouldValidate: true });
   };
 
-  const onSave = () => {
-    if (!designationId) return;
+  const onSave = handleSubmit((v) =>
     save.mutate(
       {
         id: template?.id ?? null,
         input: isNew
-          ? { designationId, subject: subject.trim(), body, resume: picked ?? undefined }
+          ? { ...v, resume: v.resume ?? undefined }
           : {
-              designationId: designationId !== template.designationId ? designationId : undefined,
-              subject: subject !== template.subject ? subject.trim() : undefined,
-              body: body !== template.body ? body : undefined,
-              resume: picked ?? undefined,
+              // Only what changed is sent.
+              designationId:
+                v.designationId !== template.designationId ? v.designationId : undefined,
+              subject: v.subject !== template.subject ? v.subject : undefined,
+              body: v.body !== template.body ? v.body : undefined,
+              resume: v.resume ?? undefined,
             },
       },
       {
         onSuccess: (saved) => {
           toast.success(isNew ? 'Template created' : 'Template saved');
-          setPicked(null);
+          // The saved values become the new starting point.
+          reset({ ...v, resume: null });
           if (isNew) router.replace({ pathname: '/templates/[id]', params: { id: saved.id } });
         },
-        onError: (err) => toast.error(errorMessage(err)),
+        onError: (err) => {
+          const onField = setServerFieldError(err, setError, {
+            RESUME_INVALID: 'resume',
+            RESUME_REQUIRED: 'resume',
+            TEMPLATE_EXISTS: 'designationId',
+          });
+          if (!onField) toast.error(errorMessage(err));
+        },
       },
-    );
-  };
+    ),
+  );
 
   const onDelete = () => {
     if (!template) return;
@@ -210,52 +225,59 @@ function Editor({
             <Button
               label="Save"
               size="small"
-              onPress={onSave}
+              onPress={() => void onSave()}
               loading={save.isPending}
-              disabled={!valid || !dirty || offline}
+              disabled={!dirty || offline}
               accessibilityHint={offline ? "You're offline" : undefined}
             />
           }
         />
       }
     >
-      <Select
-        label="Designation"
-        placeholder={designations.isPending ? 'Loading…' : 'Choose a designation'}
-        value={designationId}
-        options={options}
-        onChange={setDesignationId}
-        height={controls.formInputHeight}
-        sheetTitle="Designations without a template"
-        empty={
-          <AppText size={14} color={colors.textSecondary}>
-            Every designation already has a template. Add one in Designations.
-          </AppText>
-        }
+      <Controller
+        control={control}
+        name="designationId"
+        render={({ field, fieldState }) => (
+          <Select
+            label="Designation"
+            placeholder={designations.isPending ? 'Loading…' : 'Choose a designation'}
+            value={field.value}
+            options={options}
+            onChange={field.onChange}
+            error={fieldState.error?.message}
+            height={controls.formInputHeight}
+            sheetTitle="Designations without a template"
+            empty={
+              <AppText size={14} color={colors.textSecondary}>
+                Every designation already has a template. Add one in Designations.
+              </AppText>
+            }
+          />
+        )}
       />
 
-      <TextField
+      <FormTextField
+        control={control}
+        name="subject"
         label="Subject"
-        value={subject}
-        onChangeText={setSubject}
         placeholder="Application for Full Stack Developer at {{company}}"
-        maxLength={200}
+        maxLength={LIMITS.subject}
         height={controls.formInputHeight}
-        counter={`${subject.length}/200`}
+        counter={`${subject.length}/${LIMITS.subject}`}
       />
 
       <View style={styles.bodyBlock}>
-        <TextField
+        <FormTextField
+          control={control}
+          name="body"
           label="Body"
-          value={body}
-          onChangeText={setBody}
           selection={selection}
           onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
           placeholder={'Dear {{company}} team,\n\n…'}
           multiline
-          maxLength={5000}
+          maxLength={LIMITS.body}
           scrollEnabled={false}
-          counter={`${body.length} / 5000`}
+          counter={`${body.length} / ${LIMITS.body}`}
           hint="Plain text. {{company}} is replaced with the company name."
         />
         <Pressable
@@ -310,6 +332,11 @@ function Editor({
             onPress={() => void pickPdf()}
           />
         )}
+        {formState.errors.resume ? (
+          <AppText size={12} color={colors.dangerText} accessibilityLiveRegion="polite">
+            {formState.errors.resume.message}
+          </AppText>
+        ) : null}
         <AppText size={12} color={colors.textMuted}>
           PDF only, up to 5 MB. Replacing deletes the old file.
         </AppText>

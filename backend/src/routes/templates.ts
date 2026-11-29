@@ -10,6 +10,7 @@ import { parseOrThrow } from '../middleware/validate.js';
 import { assertSafePdf } from '../services/pdfSafety.js';
 import type { ResumeStorage } from '../services/storage.js';
 import { logger } from '../logger.js';
+import { queueTestMail, type QuotaDeps } from '../services/sends.js';
 import { AppError } from '../utils/errors.js';
 import { isDuplicateKeyError, parseObjectId } from '../utils/mongo.js';
 
@@ -71,7 +72,7 @@ function uploadedFile(req: Request): Express.Multer.File | undefined {
   return req.file;
 }
 
-export function templatesRouter(storage: ResumeStorage): Router {
+export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => {
@@ -190,6 +191,12 @@ export function templatesRouter(storage: ResumeStorage): Router {
       body: t.body,
       resume: { fileName: t.resume.fileName, bytes: t.resume.bytes },
     });
+  });
+
+  router.post('/:id/test', async (req, res) => {
+    const id = parseObjectId(req.params.id);
+    const send = await queueTestMail(currentUser(res), id, quotaDeps);
+    res.status(202).json({ sendId: send.id });
   });
 
   router.delete('/:id', async (req, res) => {

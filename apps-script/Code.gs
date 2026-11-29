@@ -1,4 +1,4 @@
-// Job Mailer — Gmail relay (Google Apps Script web app)
+// Mailzen — Gmail relay (Google Apps Script web app)
 //
 // Setup:
 // 1. Project Settings → Script Properties → add RELAY_SECRET = <the APPS_SCRIPT_SECRET value>
@@ -23,7 +23,9 @@ function doPost(e) {
     }
     if (req.action === 'send') {
       if (MailApp.getRemainingDailyQuota() < 1) return json_({ ok: false, code: 'QUOTA_EXCEEDED' });
-      var options = { name: req.senderName };
+      // Sent as you, from your Gmail, under your own name. Nothing else is added.
+      var options = {};
+      if (req.senderName) options.name = req.senderName;
       // Account emails (password reset codes) have no attachment.
       if (req.attachmentUrl) {
         var resp = UrlFetchApp.fetch(req.attachmentUrl, { muteHttpExceptions: true });

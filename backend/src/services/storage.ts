@@ -14,7 +14,7 @@ export interface ResumeStorage {
   signedUrl(publicId: string, ttlSeconds: number): string;
 }
 
-export const RESUME_FOLDER = 'job-mailer/resumes';
+export const RESUME_FOLDER = 'mailzen/resumes';
 
 export interface CloudinaryConfig {
   cloudName: string;

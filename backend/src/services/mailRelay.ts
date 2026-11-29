@@ -27,6 +27,7 @@ export interface RelaySendPayload {
   /** Optional: account emails (like reset codes) have no attachment. */
   attachmentUrl?: string;
   attachmentName?: string;
+  /** From name. Empty = Gmail uses the account's own name. */
   senderName: string;
 }
 

@@ -67,8 +67,8 @@ const cloudExists = async (id) => {
   }
 };
 await mongoose.connect(process.env.E2E_MONGODB_URI ?? process.env.MONGODB_URI);
-if (!/job_mailer_dev/.test(mongoose.connection.db.databaseName))
-  throw new Error('Run live tests against job_mailer_dev only.');
+if (!/mailzen_dev/.test(mongoose.connection.db.databaseName))
+  throw new Error('Run live tests against mailzen_dev only.');
 const tpl = () => mongoose.connection.db.collection('templates');
 
 console.log('── 1. Sign-up / login screen');
@@ -156,7 +156,7 @@ form.append('designationId', d1);
 form.append('subject', 'Application for Full Stack Developer at {{company}}');
 form.append(
   'body',
-  'Dear {{company}} team,\n\nPlease find my resume attached.\n\nThis is an automated end-to-end test of Job Mailer.',
+  'Dear {{company}} team,\n\nPlease find my resume attached.\n\nThis is an end-to-end test.',
 );
 r = await call('POST', '/v1/templates', undefined, { form });
 ok('template without resume → RESUME_REQUIRED', r.code === 'RESUME_REQUIRED');
@@ -203,13 +203,13 @@ r = await call('GET', '/v1/templates');
 ok('templates list', Array.isArray(r.body) && r.body.length === 1);
 
 console.log('── 6. Send → Preview (real email to LIVE_TEST_RECIPIENT only)');
-const draft = { hrEmail: ME, company: 'Job Mailer E2E', designationId: d1 };
+const draft = { hrEmail: ME, company: 'Acme E2E', designationId: d1 };
 r = await call('POST', '/v1/sends/preview', draft);
 ok(
   'preview renders {{company}}',
   r.status === 200 &&
-    r.body.subject === 'Application for Full Stack Developer at Job Mailer E2E' &&
-    r.body.body.startsWith('Dear Job Mailer E2E team') &&
+    r.body.subject === 'Application for Full Stack Developer at Acme E2E' &&
+    r.body.body.startsWith('Dear Acme E2E team') &&
     r.body.duplicate === null,
   `${r.status}`,
 );
@@ -238,7 +238,7 @@ ok(
     1,
 );
 r = await call('POST', '/v1/sends/preview', draft);
-ok('preview now warns about the earlier send', r.body?.duplicate?.company === 'Job Mailer E2E');
+ok('preview now warns about the earlier send', r.body?.duplicate?.company === 'Acme E2E');
 
 console.log('── 7. Template editor → "Send test mail to myself"');
 r = await call('POST', `/v1/templates/${t1}/test`);

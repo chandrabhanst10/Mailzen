@@ -12,11 +12,17 @@ import type { ResumeStorage } from '../services/storage.js';
 import { logger } from '../logger.js';
 import { queueTestMail, type QuotaDeps } from '../services/sends.js';
 import { AppError } from '../utils/errors.js';
+import { unknownPlaceholders } from '../utils/render.js';
 import { isDuplicateKeyError, parseObjectId } from '../utils/mongo.js';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'must be a valid id');
-const subject = z.string().trim().min(1).max(200);
-const body = z.string().min(1).max(5000);
+// Only {{company}} is filled in; any other {{...}} would reach the recruiter as typed.
+const onlyCompanyToken = (v: string) => unknownPlaceholders(v).length === 0;
+const onlyCompanyError = {
+  error: 'Only {{company}} can be used. Remove other {{...}} placeholders.',
+};
+const subject = z.string().trim().min(1).max(200).refine(onlyCompanyToken, onlyCompanyError);
+const body = z.string().min(1).max(5000).refine(onlyCompanyToken, onlyCompanyError);
 
 const createSchema = z.object({ designationId: objectId, subject, body });
 const updateSchema = z.object({

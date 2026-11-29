@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { renderCompany } from '../src/utils/render.js';
+import { leftoverPlaceholders, renderCompany, unknownPlaceholders } from '../src/utils/render.js';
 import { startOfDayIn } from '../src/utils/time.js';
 import { escapeRegex } from '../src/utils/escapeRegex.js';
 
 describe('renderCompany', () => {
-  it('replaces every exact token, case-sensitively', () => {
+  it('replaces every token, in any case and with optional spaces', () => {
     expect(renderCompany('Hi {{company}}, {{company}} rocks', 'Acme')).toBe('Hi Acme, Acme rocks');
-    expect(renderCompany('{{Company}} {{ company }}', 'Acme')).toBe('{{Company}} {{ company }}');
+    expect(renderCompany('{{Company}} {{ company }}', 'Acme')).toBe('Acme Acme');
     expect(renderCompany('no token', 'Acme')).toBe('no token');
     expect(renderCompany('{{company}}', '$& $1')).toBe('$& $1');
+  });
+});
+
+describe('placeholders (nothing template-like may reach a recruiter)', () => {
+  it('finds placeholders other than {{company}}', () => {
+    expect(unknownPlaceholders('Dear {{ Company }}, I am {{name}} {{name}}')).toEqual(['{{name}}']);
+    expect(unknownPlaceholders('Dear {{company}} team')).toEqual([]);
+  });
+  it('finds anything left after rendering', () => {
+    expect(leftoverPlaceholders(renderCompany('Hi {{company}} {{role}}', 'Acme'))).toEqual([
+      '{{role}}',
+    ]);
+    expect(leftoverPlaceholders(renderCompany('Hi {{ COMPANY }}', 'Acme'))).toEqual([]);
   });
 });
 

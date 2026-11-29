@@ -8,7 +8,7 @@ import { signAccessToken, hashToken } from '../src/services/tokens.js';
 import { createSingleUser } from '../src/services/users.js';
 import { clearTestDb, startTestDb, stopTestDb } from './helpers/db.js';
 import { at, errCode, str } from './helpers/http.js';
-import { buildApp, seedAndLogin, TEST_EMAIL, TEST_PASSWORD } from './helpers/app.js';
+import { buildApp, seedAndLogin, TEST_EMAIL, TEST_NAME, TEST_PASSWORD } from './helpers/app.js';
 
 const device = 'Test iPhone · Expo Go';
 
@@ -22,7 +22,7 @@ describe('auth', () => {
 
   it('logs in, returns tokens and writes a success LoginEvent', async () => {
     const app = buildApp();
-    await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+    await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
     const res = await login(app, TEST_PASSWORD, 'ME@example.com');
     expect(res.status).toBe(200);
     expect(at(res.body, 'user.email')).toBe(TEST_EMAIL);
@@ -49,7 +49,7 @@ describe('auth', () => {
 
   it('counts down attempts and locks after 5 failures for 15 minutes', async () => {
     const app = buildApp();
-    await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+    await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
     for (let i = 1; i <= 4; i++) {
       const res = await login(app, 'wrong-password');
       expect(errCode(res)).toBe('INVALID_CREDENTIALS');
@@ -70,7 +70,7 @@ describe('auth', () => {
 
   it('allows login after the lock expires and resets the count', async () => {
     const app = buildApp();
-    await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+    await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
     await User.updateOne({}, { $set: { lockUntil: new Date(Date.now() - 1000) } });
     const wrong = await login(app, 'wrong-password');
     expect(at(wrong.body, 'error.attemptsLeft')).toBe(4);
@@ -118,7 +118,7 @@ describe('auth', () => {
 
   it('limits sign-in attempts to 10 per 15 minutes per IP', async () => {
     const app = buildApp();
-    await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+    await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
     for (let i = 0; i < 10; i++) {
       await request(app)
         .post('/v1/auth/login')

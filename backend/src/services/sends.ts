@@ -7,7 +7,7 @@ import { Send, type SendDoc } from '../models/Send.js';
 import { relayConfigOf } from './mailConnection.js';
 import { getQuota } from './quota.js';
 import type { MailRelay } from './mailRelay.js';
-import { renderCompany } from '../utils/render.js';
+import { leftoverPlaceholders, renderCompany } from '../utils/render.js';
 import { AppError } from '../utils/errors.js';
 import { isDuplicateKeyError } from '../utils/mongo.js';
 
@@ -20,6 +20,8 @@ const noTemplate = (): AppError =>
 export interface Draft {
   to: string;
   from: string;
+  /** The From name the recruiter sees: the account holder's own name. */
+  fromName: string;
   company: string;
   designationId: Types.ObjectId;
   designationName: string;
@@ -42,15 +44,28 @@ export async function buildDraft(
   if (!designation) throw new AppError(404, 'DESIGNATION_NOT_FOUND', 'Designation not found.');
   const template = await Template.findOne({ userId: user._id, designationId: designation._id });
   if (!template) throw noTemplate();
+  const subject = renderCompany(template.subject, input.company);
+  const body = renderCompany(template.body, input.company);
+  // A leftover "{{...}}" would show the recruiter that the mail came from a template.
+  const leftover = leftoverPlaceholders(`${subject}\n${body}`);
+  if (leftover.length > 0) {
+    throw new AppError(
+      400,
+      'UNFILLED_PLACEHOLDER',
+      `Your template still contains ${leftover.join(', ')}. Edit the template before sending.`,
+      { placeholders: leftover },
+    );
+  }
   return {
     to: input.hrEmail.trim().toLowerCase(),
     from: mc.senderEmail,
+    fromName: user.name,
     company: input.company,
     designationId: designation._id,
     designationName: designation.name,
     templateId: template._id,
-    subject: renderCompany(template.subject, input.company),
-    body: renderCompany(template.body, input.company),
+    subject,
+    body,
     resumePublicId: template.resume.publicId,
     resumeFileName: template.resume.fileName,
     resumeBytes: template.resume.bytes,

@@ -27,7 +27,6 @@ describe('preview, send, worker, quota', () => {
       relay,
       storage,
       encryptionKey: getEnv().ENCRYPTION_KEY,
-      senderName: 'Test Sender',
     });
     return { app, auth, relay, storage, worker, ...ids };
   }
@@ -45,6 +44,7 @@ describe('preview, send, worker, quota', () => {
     expect(res.body).toEqual({
       to: 'hr@acme.com',
       from: FAKE_SENDER,
+      fromName: 'Asha Verma',
       subject: 'Application at Acme',
       body: 'Dear Acme team,\nPlease find my resume attached.',
       resume: { fileName: 'Resume_FullStack.pdf', bytes: expect.any(Number) as unknown },
@@ -143,7 +143,6 @@ describe('preview, send, worker, quota', () => {
       to: 'hr@acme.com',
       subject: 'Application at Acme',
       attachmentName: 'Resume_FullStack.pdf',
-      senderName: 'Test Sender',
     });
     expect(relay.sent[0]?.attachmentUrl).toContain('ttl=600');
   });

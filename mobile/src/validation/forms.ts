@@ -145,6 +145,14 @@ export const pickedPdf = z.object({
   size: z.number().max(LIMITS.resumeBytes, { error: 'The resume must be 5 MB or smaller.' }),
 });
 
+/** Only {{company}} is filled in; any other {{...}} would reach the recruiter as typed. */
+const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+const onlyCompanyToken = (text: string) =>
+  (text.match(PLACEHOLDER) ?? []).every((p) => /^\{\{\s*company\s*\}\}$/i.test(p));
+const onlyCompanyError = {
+  error: 'Only {{company}} can be used. Remove other {{...}} placeholders.',
+};
+
 /** New templates need a resume; when editing, keeping the current one is fine. */
 export const templateSchema = (isNew: boolean) =>
   z
@@ -154,13 +162,15 @@ export const templateSchema = (isNew: boolean) =>
         .string()
         .trim()
         .min(1, { error: 'Enter a subject.' })
-        .max(LIMITS.subject, { error: `Use at most ${LIMITS.subject} characters.` }),
+        .max(LIMITS.subject, { error: `Use at most ${LIMITS.subject} characters.` })
+        .refine(onlyCompanyToken, onlyCompanyError),
       body: z
         .string()
         .refine((b) => b.trim().length > 0, { error: 'Write the email body.' })
         .refine((b) => b.length <= LIMITS.body, {
           error: `Use at most ${LIMITS.body} characters.`,
-        }),
+        })
+        .refine(onlyCompanyToken, onlyCompanyError),
       resume: pickedPdf.nullable(),
     })
     .refine((v) => !isNew || v.resume !== null, {

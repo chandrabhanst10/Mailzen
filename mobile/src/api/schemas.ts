@@ -47,10 +47,11 @@ export const template = templateSummary.extend({
 });
 export type Template = z.infer<typeof template>;
 
-
 export const preview = z.object({
   to: z.string(),
   from: z.string(),
+  /** Your name, shown to the recruiter as the sender. */
+  fromName: z.string(),
   subject: z.string(),
   body: z.string(),
   resume: resumeSummary,

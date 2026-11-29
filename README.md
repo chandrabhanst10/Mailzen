@@ -1,4 +1,4 @@
-# Job Mailer
+# Mailzen
 
 An iOS app (run through **Expo Go**) for sending job applications from **your own Gmail**. Anyone can create an account; each account connects its own Gmail relay and sees only its own data.
 
@@ -76,7 +76,7 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test` (uses an in-memory Mongo
 
 API reference: [`backend/openapi.yaml`](backend/openapi.yaml).
 
-For local live tests, use a separate database name in `MONGODB_URI` (`…mongodb.net/job_mailer_dev?...`) so production data is never touched.
+For local live tests, use a separate database name in `MONGODB_URI` (`…mongodb.net/mailzen_dev?...`) so production data is never touched.
 
 **Whole-app live test** (real Cloudinary and Gmail relay; sends 2 emails, only to `LIVE_TEST_RECIPIENT`, then deletes its own account and files):
 
@@ -96,8 +96,8 @@ Open gaps and what was verified: [`docs/GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md).
    - Build command: `npm ci --include=dev && npm run build` (`--include=dev` is needed because `NODE_ENV=production` would otherwise skip TypeScript)
    - Start command: `npm start`
    - Health check path: `/health`
-3. Environment variables (copy from `backend/.env`, with production values):
-   `NODE_ENV=production`, `MONGODB_URI` (database `job_mailer`), `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SENTRY_DSN` (optional), `SENDER_NAME`, `TZ_DISPLAY=Asia/Kolkata`, `DAILY_SEND_LIMIT=100`, `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` (for password reset emails), `ALLOW_REGISTRATION` (`true` by default; `false` closes sign-up). Render sets `PORT` itself.
+3. Environment variables: Render → your service → **Environment → Add from .env** and upload `deploy/render.env`. Make it on your laptop (it is git-ignored) with production values:
+   `NODE_VERSION=22`, `NODE_ENV=production`, `LOG_LEVEL=info`, `MONGODB_URI` (database `mailzen`), new `JWT_ACCESS_SECRET` and `ENCRYPTION_KEY` (not your dev ones; save them in your password manager), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` (password reset emails), `ALLOW_REGISTRATION`, `TZ_DISPLAY=Asia/Kolkata`, `DAILY_SEND_LIMIT=100`, `SENTRY_DSN` (optional). Render sets `PORT` itself.
 4. In Atlas → **Network Access**, allow `0.0.0.0/0`. Render's free tier has no fixed outbound IP.
 5. Create your account by signing up in the app. (Or seed it from your laptop: set `MONGODB_URI` in `backend/.env` to the production database and run `npm run seed-user -- --connect-relay`.) If the app is only for you, set `ALLOW_REGISTRATION=false` on Render afterwards.
 
@@ -167,12 +167,24 @@ The real `.env` files are git-ignored. Only the `.env.example` files are committ
 
 | Command | What it does |
 |---|---|
-| `npm run seed-user` | Creates the first account from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`. Refuses if any account exists (use sign-up after that) |
+| `npm run seed-user` | Creates the first account from `SEED_USER_NAME` / `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`. Refuses if any account exists (use sign-up after that) |
 | `npm run seed-user -- --connect-relay` | Same, and first pings the relay, then saves `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` encrypted |
 | `npm run logout-all` | Signs out every session of every account |
 | `npm run reset-password -- you@example.com` | Prompts for a new password (hidden), clears the lock and signs out every session. The email can be left out when there is only one account |
 
-## 8. Security summary
+## 8. Emails look like you sent them
+
+Recruiters may discard mail that looks automated, so an application email carries nothing from this app:
+
+- **From:** your Gmail address, with **your own name** (the name on your Mailzen profile). It is sent by your own Google account (Apps Script `GmailApp`), so it sits in your Gmail **Sent** folder with no "via" label and no extra headers.
+- **Subject and body:** exactly your template, with only `{{company}}` (any case, spaces allowed) replaced. No footer, signature, tracking pixel or link is ever added. The body is plain text.
+- **Attachment:** your resume under the file name you uploaded (e.g. `Asha_Verma_Resume.pdf`).
+- **No template leftovers:** templates may use only `{{company}}`; any other `{{...}}` is refused when you save, and a mail that would still contain `{{...}}` is never sent.
+- A test (`backend/test/genuine.test.ts`) checks the exact outgoing mail for all of this.
+
+Only emails to yourself (password reset codes) say "Mailzen".
+
+## 9. Security summary
 
 - argon2id passwords, at least 8 characters, and the 10k most common passwords are blocked. 5 wrong passwords lock sign-in for 15 minutes. Every attempt is logged.
 - 15-minute HS256 access tokens carry the token version. Refresh tokens are 48 random bytes, stored only as a SHA-256 hash, rotated on every use, and a reused refresh token ends the whole family. A token that was signed out simply stops working (it is not treated as theft). Logout-all, a password change and a password reset end every token at once.
@@ -183,7 +195,7 @@ The real `.env` files are git-ignored. Only the `.env.example` files are committ
 - Uploads must be PDF, at most 5 MB, start with `%PDF-`, parse with pdf-lib, and contain no `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia` or `/XFA`. Only then are they uploaded.
 - helmet, a 20 kb JSON limit, rate limits (300 per 15 min overall, 10 sign-ins per 15 min, 5 sign-ups per hour, 30 sends per minute), zod on every input, escaped search regexes, and secrets redacted from logs.
 
-## 9. Yearly maintenance
+## 10. Yearly maintenance
 
 Expo Go supports only the newest Expo SDK. When Expo Go updates on the App Store (usually a few weeks after an SDK release), upgrade the app:
 

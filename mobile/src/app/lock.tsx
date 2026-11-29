@@ -31,7 +31,7 @@ export default function LockScreen() {
       <View style={styles.center}>
         <AppIcon />
         <AppText accessibilityRole="header" weight="bold" size={24} color={colors.white}>
-          Job Mailer is locked
+          Mailzen is locked
         </AppText>
         <AppText size={15} color="#D0D5DD">
           Use Face ID to open the app.

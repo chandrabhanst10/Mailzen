@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../src/config/env.js';
 
 const valid = {
-  MONGODB_URI: 'mongodb+srv://u:p@cluster.example.net/job_mailer',
+  MONGODB_URI: 'mongodb+srv://u:p@cluster.example.net/mailzen',
   JWT_ACCESS_SECRET: 'a'.repeat(86),
   ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   CLOUDINARY_CLOUD_NAME: 'c',

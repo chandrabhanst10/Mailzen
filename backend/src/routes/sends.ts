@@ -55,6 +55,7 @@ export function sendsRouter(deps: SendDeps): Router {
     res.json({
       to: draft.to,
       from: draft.from,
+      fromName: draft.fromName,
       subject: draft.subject,
       body: draft.body,
       resume: { fileName: draft.resumeFileName, bytes: draft.resumeBytes },

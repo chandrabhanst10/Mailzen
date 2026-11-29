@@ -87,8 +87,10 @@ export interface ResetMailer {
   relay: MailRelay;
   /** The server's own relay (APPS_SCRIPT_URL / APPS_SCRIPT_SECRET); null when not set up. */
   systemRelay: RelayConfig | null;
-  senderName: string;
 }
+
+/** Display name for account emails to the user themself (never used for job applications). */
+const ACCOUNT_MAIL_NAME = 'Mailzen';
 
 function hashCode(userId: string, code: string): string {
   return createHash('sha256').update(`${userId}:${code}`).digest('hex');
@@ -140,12 +142,12 @@ export async function requestPasswordReset(
   const sent = mailer.relay
     .send(systemRelay, {
       to: user.email,
-      subject: 'Your Job Mailer password reset code',
+      subject: 'Your Mailzen password reset code',
       body:
         `Your password reset code is ${code}\n\n` +
-        'It expires in 15 minutes. Enter it in the Job Mailer app to choose a new password.\n\n' +
+        'It expires in 15 minutes. Enter it in the Mailzen app to choose a new password.\n\n' +
         'If you did not ask for this, you can ignore this email. Your password has not changed.',
-      senderName: mailer.senderName,
+      senderName: ACCOUNT_MAIL_NAME,
     })
     .catch((err: unknown) => {
       logger.error({ err }, 'password reset mail failed');

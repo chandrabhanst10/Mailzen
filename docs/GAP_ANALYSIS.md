@@ -29,7 +29,7 @@ Automated: backend 104 tests (93% lines), mobile typecheck + lint + iOS bundle +
 
 | # | Gap | Impact | Fix |
 |---|---|---|---|
-| G1 | **Atlas rejects the login** in `MONGODB_URI` (`bad auth`). The URI also had the key pasted twice (`MONGODB_URI=MONGODB_URI=…`) and pointed at another project's database (`api_monitor`); both fixed in `backend/.env`, now `job_mailer_dev`. | Backend cannot start against Atlas; nothing is saved for real | Atlas → **Database Access** → edit the user → set a new password (or add a user for this app) → put it in `MONGODB_URI`. Atlas → **Network Access** → allow `0.0.0.0/0` for Render |
+| G1 | **Atlas rejects the login** in `MONGODB_URI` (`bad auth`). The URI also had the key pasted twice (`MONGODB_URI=MONGODB_URI=…`) and pointed at another project's database (`api_monitor`); both fixed in `backend/.env`, now `mailzen_dev`. | Backend cannot start against Atlas; nothing is saved for real | Atlas → **Database Access** → edit the user → set a new password (or add a user for this app) → put it in `MONGODB_URI`. Atlas → **Network Access** → allow `0.0.0.0/0` for Render |
 | G2 | **Backend not deployed.** The app points at the laptop (`192.168.1.6:4000`). | Works only on the same Wi-Fi with the Mac on | Deploy to Render (README §3), then set `EXPO_PUBLIC_API_URL` to the Render URL |
 | G3 | **The app UI has not been tried on an iPhone in testing.** There is no iOS Simulator here (Xcode is not installed) and Expo Go on a phone can't be driven from this Mac. Everything below the UI is tested. | Layout or interaction bugs would not be caught | Open it in Expo Go and walk the screens once; or install Xcode so the Simulator can be used for checks |
 
@@ -52,7 +52,7 @@ Automated: backend 104 tests (93% lines), mobile typecheck + lint + iOS bundle +
 
 ## Fixed in this pass
 
-- `backend/.env`: duplicated key in `MONGODB_URI`, wrong database (`api_monitor` → `job_mailer_dev`),
+- `backend/.env`: duplicated key in `MONGODB_URI`, wrong database (`api_monitor` → `mailzen_dev`),
   `SEED_USER_PASSWORD` still `<FILL>` (now empty — sign-up replaces it), missing `LOG_LEVEL` and `ALLOW_REGISTRATION`.
 - `backend/.env.example` rewritten: grouped required / optional / local-only, how to generate each secret,
   no values on the same line as comments. `LOG_LEVEL` is now validated in `src/config/env.ts`.

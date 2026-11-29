@@ -7,6 +7,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 01 | Scaffold | ✅ | (direct on main) | v0.01 | lint, typecheck, 4 env tests pass |
 | 02 | Server core | ✅ (live pending) | 880d7b2 | v0.02 | lint, typecheck, 11 tests |
 | 03 | User + seed script | ✅ (live pending) | bdf9539 | v0.03 | lint, typecheck, 16 tests |
+| 04 | Auth + login history + scripts | ✅ (live pending) | 3c4e8a6 | v0.04 | lint, typecheck, 29 tests |
 
 ## Blocked
 
@@ -18,3 +19,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 02 `curl /health` against Atlas → `{ok:true}`
 - [ ] 03 `npm run seed-user` creates the user in `job_mailer_dev` and refuses a second time
 - [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
+- [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`

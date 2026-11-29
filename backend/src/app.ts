@@ -9,6 +9,7 @@ import { requireAuth } from './middleware/auth.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { securityRouter } from './routes/security.js';
+import { designationsRouter } from './routes/designations.js';
 
 export interface AppDeps {
   env: Env;
@@ -42,6 +43,7 @@ export function createApp(deps: AppDeps): Express {
   const auth = requireAuth(env.JWT_ACCESS_SECRET);
   app.use('/v1/auth', authRouter(env.JWT_ACCESS_SECRET, limits));
   app.use('/v1/security', auth, securityRouter());
+  app.use('/v1/designations', auth, designationsRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

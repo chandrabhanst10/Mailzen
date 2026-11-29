@@ -222,7 +222,6 @@ export function authRouter(deps: AuthRouterDeps): Router {
     await requestPasswordReset(body.email, {
       relay,
       systemRelay,
-      senderName: env.SENDER_NAME,
     });
     res.status(202).json({ ok: true });
   });

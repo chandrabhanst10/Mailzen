@@ -111,7 +111,10 @@ export default function PreviewScreen() {
         {data ? (
           <>
             <Row label="To" value={data.to} />
-            <Row label="From" value={data.from} />
+            <Row
+              label="From"
+              value={data.fromName ? `${data.fromName} <${data.from}>` : data.from}
+            />
             <Row label="Subject" value={data.subject} strong />
             <View style={styles.bodyWrap}>
               <AppText size={14} lineHeight={21} selectable>

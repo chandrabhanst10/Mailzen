@@ -15,7 +15,6 @@ export interface WorkerDeps {
   relay: MailRelay;
   storage: ResumeStorage;
   encryptionKey: string;
-  senderName: string;
 }
 
 class PermanentFailure extends Error {
@@ -104,7 +103,8 @@ export class MailWorker {
         body: job.body,
         attachmentUrl: this.deps.storage.signedUrl(job.resumePublicId, SIGNED_URL_TTL_SECONDS),
         attachmentName: job.resumeFileName,
-        senderName: user?.name || this.deps.senderName,
+        // The From name is the account holder's own name, exactly as they entered it.
+        senderName: user?.name ?? '',
       });
       job.status = 'sent';
       job.sentAt = new Date();

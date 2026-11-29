@@ -23,7 +23,6 @@ async function main(): Promise<void> {
     relay,
     storage,
     encryptionKey: env.ENCRYPTION_KEY,
-    senderName: env.SENDER_NAME,
   });
   worker.start();
   const server = app.listen(env.PORT, () => {

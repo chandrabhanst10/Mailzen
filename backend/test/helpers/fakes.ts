@@ -16,7 +16,7 @@ export class FakeStorage implements ResumeStorage {
   upload(buffer: Buffer): Promise<{ publicId: string; bytes: number }> {
     if (this.failUploads) return Promise.reject(new Error('upload failed'));
     this.counter += 1;
-    const publicId = `job-mailer/resumes/fake-${this.counter}.pdf`;
+    const publicId = `mailzen/resumes/fake-${this.counter}.pdf`;
     this.files.set(publicId, buffer);
     return Promise.resolve({ publicId, bytes: buffer.length });
   }

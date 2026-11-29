@@ -163,7 +163,6 @@ describe('account: register, profile, delete, password reset', () => {
         relay,
         storage,
         encryptionKey: getEnv().ENCRYPTION_KEY,
-        senderName: 'Fallback Name',
       });
       await worker.tick(new Date());
       expect(relay.sent[0]?.senderName).toBe('Asha Verma');

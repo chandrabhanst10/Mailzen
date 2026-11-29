@@ -6,7 +6,7 @@ let server: MongoMemoryServer | undefined;
 
 export async function startTestDb(): Promise<void> {
   server = await MongoMemoryServer.create();
-  await connectDb(server.getUri('job_mailer_test'));
+  await connectDb(server.getUri('mailzen_test'));
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
 }
 

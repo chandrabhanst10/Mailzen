@@ -9,3 +9,6 @@ coverage/
 .expo/
 .DS_Store
 *.log
+
+# Render env files with real secrets (made locally, never committed)
+deploy/

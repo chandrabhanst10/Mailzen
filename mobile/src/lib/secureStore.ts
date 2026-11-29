@@ -5,10 +5,10 @@ const OPTIONS: SecureStore.SecureStoreOptions = {
 };
 
 export const KEYS = {
-  accessToken: 'jm.accessToken',
-  refreshToken: 'jm.refreshToken',
-  userEmail: 'jm.userEmail',
-  faceIdLock: 'jm.faceIdLock',
+  accessToken: 'mailzen.accessToken',
+  refreshToken: 'mailzen.refreshToken',
+  userEmail: 'mailzen.userEmail',
+  faceIdLock: 'mailzen.faceIdLock',
 } as const;
 
 type Key = (typeof KEYS)[keyof typeof KEYS];

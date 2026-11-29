@@ -8,7 +8,7 @@ export type UnlockMode = 'biometric' | 'passcode';
  */
 export async function authenticate(mode: UnlockMode): Promise<boolean> {
   const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: mode === 'biometric' ? 'Unlock Job Mailer' : 'Enter your passcode',
+    promptMessage: mode === 'biometric' ? 'Unlock Mailzen' : 'Enter your passcode',
     cancelLabel: 'Cancel',
     disableDeviceFallback: false,
     fallbackLabel: 'Use passcode',

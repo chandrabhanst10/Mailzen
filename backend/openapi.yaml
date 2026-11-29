@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Job Mailer API
+  title: Mailzen API
   version: 1.0.0
   description: |
     Single-user API for sending job-application emails from my Gmail through a

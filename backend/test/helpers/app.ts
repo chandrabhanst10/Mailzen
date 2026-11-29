@@ -6,6 +6,7 @@ import { createSingleUser } from '../../src/services/users.js';
 import { str } from './http.js';
 import { FakeRelay, FakeStorage } from './fakes.js';
 
+export const TEST_NAME = 'Asha Verma';
 export const TEST_EMAIL = 'me@example.com';
 export const TEST_PASSWORD = 'vX9#mailer-unique';
 
@@ -22,7 +23,7 @@ export async function seedAndLogin(
   app: Express,
   deviceName = 'Test iPhone · Expo Go',
 ): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
-  const user = await createSingleUser(TEST_EMAIL, TEST_PASSWORD);
+  const user = await createSingleUser(TEST_NAME, TEST_EMAIL, TEST_PASSWORD);
   const res = await request(app)
     .post('/v1/auth/login')
     .send({ email: TEST_EMAIL, password: TEST_PASSWORD, deviceName });

@@ -26,7 +26,7 @@ describe('createSingleUser (seed)', () => {
   beforeEach(clearTestDb);
 
   it('creates the user with a lowercase email and hashed password', async () => {
-    const user = await createSingleUser('Me@Example.com', 'vX9#mailer-unique');
+    const user = await createSingleUser('Test User', 'Me@Example.com', 'vX9#mailer-unique');
     expect(user.email).toBe('me@example.com');
     expect(user.passwordHash).not.toContain('vX9');
     expect(user.tokenVersion).toBe(0);
@@ -34,15 +34,19 @@ describe('createSingleUser (seed)', () => {
   });
 
   it('refuses when a user already exists', async () => {
-    await createSingleUser('me@example.com', 'vX9#mailer-unique');
-    await expect(createSingleUser('other@example.com', 'vX9#mailer-unique')).rejects.toBeInstanceOf(
-      SeedError,
-    );
+    await createSingleUser('Test User', 'me@example.com', 'vX9#mailer-unique');
+    await expect(
+      createSingleUser('Test User', 'other@example.com', 'vX9#mailer-unique'),
+    ).rejects.toBeInstanceOf(SeedError);
     expect(await User.countDocuments()).toBe(1);
   });
 
   it('rejects a short or common password', async () => {
-    await expect(createSingleUser('me@example.com', 'short')).rejects.toThrow(/at least 8/);
-    await expect(createSingleUser('me@example.com', 'password1')).rejects.toThrow(/too common/);
+    await expect(createSingleUser('Test User', 'me@example.com', 'short')).rejects.toThrow(
+      /at least 8/,
+    );
+    await expect(createSingleUser('Test User', 'me@example.com', 'password1')).rejects.toThrow(
+      /too common/,
+    );
   });
 });

@@ -59,11 +59,11 @@ describe('cloudinary storage', () => {
       apiKey: '1234',
       apiSecret: 'shh',
     });
-    const url = new URL(storage.signedUrl('job-mailer/resumes/abc.pdf', 600));
+    const url = new URL(storage.signedUrl('mailzen/resumes/abc.pdf', 600));
     expect(url.hostname).toBe('api.cloudinary.com');
     expect(url.pathname).toBe('/v1_1/demo-cloud/raw/download');
     expect(url.searchParams.get('type')).toBe('authenticated');
-    expect(url.searchParams.get('public_id')).toBe('job-mailer/resumes/abc.pdf');
+    expect(url.searchParams.get('public_id')).toBe('mailzen/resumes/abc.pdf');
     expect(url.searchParams.get('signature')).toBeTruthy();
     expect(url.searchParams.get('api_secret')).toBeNull();
     const expiresAt = Number(url.searchParams.get('expires_at'));

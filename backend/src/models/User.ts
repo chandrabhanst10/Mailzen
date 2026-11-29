@@ -52,7 +52,7 @@ const passwordResetSchema = new Schema<PasswordResetState>(
 
 const userSchema = new Schema<UserAttrs>(
   {
-    // Accounts created by `npm run seed-user` have no name; the env SENDER_NAME is used then.
+    // The From name on every email this account sends.
     name: { type: String, trim: true, default: '' },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },

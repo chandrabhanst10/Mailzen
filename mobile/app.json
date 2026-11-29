@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Job Mailer",
-    "slug": "job-mailer",
+    "name": "Mailzen",
+    "slug": "mailzen",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "jobmailer",
+    "scheme": "mailzen",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F6F7F9",
     "ios": {
@@ -34,7 +34,7 @@
       "expo-secure-store",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Job Mailer uses Face ID to unlock the app." }
+        { "faceIDPermission": "Mailzen uses Face ID to unlock the app." }
       ]
     ],
     "experiments": {

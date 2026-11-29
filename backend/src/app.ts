@@ -12,14 +12,17 @@ import { securityRouter } from './routes/security.js';
 import { designationsRouter } from './routes/designations.js';
 import { templatesRouter } from './routes/templates.js';
 import type { ResumeStorage } from './services/storage.js';
+import type { MailRelay } from './services/mailRelay.js';
+import { mailConnectionRouter } from './routes/mailConnection.js';
 
 export interface AppDeps {
   env: Env;
   storage: ResumeStorage;
+  relay: MailRelay;
 }
 
 export function createApp(deps: AppDeps): Express {
-  const { env, storage } = deps;
+  const { env, storage, relay } = deps;
   const app = express();
   app.disable('x-powered-by');
   // Render puts one proxy in front of the service; needed for correct client IPs.
@@ -48,6 +51,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/v1/security', auth, securityRouter());
   app.use('/v1/designations', auth, designationsRouter());
   app.use('/v1/templates', auth, templatesRouter(storage));
+  app.use('/v1/mail-connection', auth, mailConnectionRouter(relay, env.ENCRYPTION_KEY));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

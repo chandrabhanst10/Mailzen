@@ -166,6 +166,7 @@ The real `.env` files are git-ignored. Only the `.env.example` files are committ
 
 | Command | What it does |
 |---|---|
+| `npm run set-atlas-password` | Prompts for a new Atlas database password (hidden), writes it URL-encoded into `MONGODB_URI` in `backend/.env` and `deploy/render.env`, then tests the connection |
 | `npm run logout-all` | Signs out every session of every account |
 | `npm run reset-password -- you@example.com` | Prompts for a new password (hidden), clears the lock and signs out every session. The email can be left out when there is only one account |
 

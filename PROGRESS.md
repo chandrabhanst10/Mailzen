@@ -22,6 +22,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 16 | Designations, Templates list, Template editor | ✅ (upload live test pending) | c6c5fbc | v0.16 | tsc, expo lint, expo export ios; APIs curled locally |
 | 17 | Security screen (+ refresh rate-limit fix) | ✅ | b2fa671 | v0.17 | backend 85 tests; tsc, expo lint, expo export ios; APIs curled locally |
 | 18 | Polish (a11y, states) | ✅ | f67a769 | v0.18 | tsc, expo lint, expo export ios; contrast ≥ 5.4:1 |
+| 19 | README | ✅ | b3a8f9a | v0.19 | docs only; both packages re-checked on main |
+| 20 | Final run | ✅ (live pending) | see git log | v0.20 | backend 85 tests, 92.72% lines, audit 0 high; mobile tsc, lint, doctor 20/20, export ios, audit 0 high |
 
 ## Blocked
 
@@ -56,3 +58,53 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - 17 curl: change-password wrong current → 400 `INVALID_CREDENTIALS`; common password → 400 `WEAK_PASSWORD`; success → 204 and the old access token → 401; logout-all → 204 and every session ends ✅
 - 17 **bug found and fixed:** `/v1/auth/refresh` was sharing the strict sign-in limit (10/15 min), so normal token refreshes used up sign-in attempts. The spec puts that limit on login only. Refresh now has only the global limit; regression tests added.
 - 18 accessibility: every text colour pair is ≥ 5.4:1 (lowest: success badge 5.40); inputs and selects use minHeight so Dynamic Type grows them instead of clipping; icon-only buttons have labels; every send/save button is disabled offline.
+
+## Final run (2026-11-29)
+
+- Backend: prettier ✔, `npm run lint` ✔, `npm run typecheck` ✔, `npm run test:coverage` → 13 files, **85 tests passed**, **92.72 % lines** (≥ 80 %), `npm run build` ✔, `npm audit --audit-level=high` → 0 vulnerabilities.
+- Mobile: `tsc --noEmit` ✔, `expo lint` ✔, `expo-doctor` → 20/20, `expo export --platform ios` → 3.7 MB Hermes bundle ✔, `npm audit --audit-level=high` → 0 high (3 moderate, transitive Expo tooling).
+- `v1.0.0` is **not tagged yet**: it is held until the live checks above pass with the real keys (Atlas, Cloudinary, Apps Script) and the Expo Go test mail is confirmed.
+
+## §16 feature checklist
+
+Legend: ✅ done and verified · 🟡 built and covered by automated tests, live check with real keys pending
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Single account via seed script; no public sign-up | ✅ | `users.test.ts` (refuses 2nd user); local seed-user run created then refused; no sign-up route exists |
+| 2 | Email + password login, hashed password | ✅ | argon2id (`$argon2id$` asserted in `users.test.ts`); live login 200 |
+| 3 | JWT access + rotating refresh tokens, logout | ✅ | `auth.test.ts` rotation/reuse/logout; live curl rotate 200, reuse → `TOKEN_REUSED` |
+| 4 | Tokens in Keychain (SecureStore) | ✅ | `mobile/src/lib/secureStore.ts` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), used by `api/client.ts` |
+| 5 | Face ID / passcode app lock | 🟡 | `lib/lock.tsx` (cold start + > 60 s background, setting in SecureStore), `app/lock.tsx`. In Expo Go iOS uses the passcode (Expo docs); needs an on-device check |
+| 6 | 5 wrong passwords → 15-minute lock | ✅ | `auth.test.ts`; live curl attemptsLeft 4→1 then 423 `ACCOUNT_LOCKED` |
+| 7 | Change password → logout on all devices | ✅ | `auth.test.ts`; live curl 204 then old token 401 |
+| 8 | "Sign out of all devices" button + `npm run logout-all` | ✅ | `app/security.tsx`; `scripts/logout-all.ts`; live curl logout-all 204 |
+| 9 | `npm run reset-password` | ✅ | `scripts/reset-password.ts` (hidden prompt, policy, clears lock, signs out everywhere); logic covered by `setPassword` tests |
+| 10 | Login history (time, device, success/failure) | ✅ | `security.test`/`auth.test.ts` pagination; live curl 200; `app/security.tsx` |
+| 11 | Mail via Apps Script relay from my Gmail (no SMTP) | 🟡 | `apps-script/Code.gs`, `services/mailRelay.ts`, worker; no SMTP/nodemailer anywhere. Needs deployed script |
+| 12 | Clear error when the relay fails or the quota is used up | ✅ | `MAIL_RELAY_UNREACHABLE` / `MAIL_RELAY_BAD_SECRET` / `QUOTA_EXCEEDED` / `DAILY_LIMIT_REACHED` tested; report shows the reason; live 502 `MAIL_RELAY_UNREACHABLE` |
+| 13 | Designation add/edit/delete; no duplicate names | ✅ | `designations.test.ts`; live 201/200/204 and 409 `DESIGNATION_EXISTS` |
+| 14 | Designation with a template can't be deleted | ✅ | `designations.test.ts`, `templates.test.ts` (409 `DESIGNATION_HAS_TEMPLATE`); UI disables delete |
+| 15 | One template per designation; only existing designations | ✅ | `templates.test.ts` (`TEMPLATE_EXISTS`, `DESIGNATION_NOT_FOUND`) |
+| 16 | Template add/edit/delete with `{{company}}` | ✅ | `templates.test.ts`, `utils.test.ts`; editor with `+ {{company}}` chip |
+| 17 | Resume: PDF ≤ 5 MB, safety check, private Cloudinary, old file deleted | 🟡 | `pdfSafety.test.ts`, `templates.test.ts` (old file deleted on fake storage); live: JavaScript PDF → `RESUME_INVALID`. Real Cloudinary upload/delete pending keys |
+| 18 | "Send test mail to myself" | 🟡 | `sends.test.ts` (test mail to own address, "Test Company"); live mail pending relay |
+| 19 | HR email field with validation | ✅ | zod email on backend (`sends.test.ts`) and in the Send screen |
+| 20 | Required company; fills `{{company}}`; saved in report | ✅ | `sends.test.ts` (render + snapshot), `report.test.ts` |
+| 21 | Dropdown shows only designations with a template | ✅ | `hasTemplate` filter in `(tabs)/index.tsx`; `hasTemplate` tested |
+| 22 | Preview before sending | ✅ | `sends.test.ts` preview; `app/preview.tsx` |
+| 23 | Send through the Mongo queue with retries | ✅ | `sends.test.ts` worker success / backoff 30 s → 2 min / fail after 3 attempts; stuck-job re-queue; live worker run → `MAIL_NOT_CONNECTED` |
+| 24 | Resume sent as a PDF attachment | 🟡 | 10-min signed URL passed as `attachmentUrl`; `Code.gs` attaches it as `application/pdf`. Needs a live mail |
+| 25 | Double-send protection (idempotency key) | ✅ | `sends.test.ts` (same id → 200, one mail); one `clientRequestId` per Preview screen |
+| 26 | Warning when the same HR email was used before | ✅ | `sends.test.ts` duplicate; "Already emailed this address" banner + "Send anyway" |
+| 27 | Daily limit of 100 (uses Google's real remaining quota) | ✅ | `sends.test.ts` (local 100 and Google's lower quota); live quota 200 |
+| 28 | "Server is waking up…" banner | ✅ | `api/client.ts` (> 3 s → banner, 60 s timeout, one retry), `GlobalBanners.tsx` |
+| 29 | Offline banner; Send disabled | ✅ | NetInfo `useIsOffline`; every send/save button disabled offline |
+| 30 | Permanent report: email, company, designation, IST time, status | ✅ | no delete route for sends; `report.test.ts`; IST formatting in `lib/format.ts`, IST boundary tests |
+| 31 | Retry button for failed mails | ✅ | `report.test.ts`; live retry 202 / 409 `SEND_NOT_FAILED` |
+| 32 | Report search + pagination | ✅ | `report.test.ts` (escaped regex, cursor pages); live search |
+| 33 | Validation, rate limits, secure headers, no secrets in logs | ✅ | zod everywhere; `serverCore.test.ts` (helmet, 20 kb, redaction); rate-limit tests |
+| 34 | UptimeRobot ping + Sentry | 🟡 | `/health` pings Mongo (tested, 200/503); Sentry init when `SENTRY_DSN` set. Accounts to be created by the user (README) |
+| 35 | GitHub Actions CI | 🟡 | `.github/workflows/ci.yml` (backend + mobile). Runs once the repo is pushed |
+| 36 | Unit + integration tests | ✅ | 85 tests, 92.72 % lines |
+| 37 | README with setup, deploy, Apps Script, secrets backup | ✅ | `README.md` |

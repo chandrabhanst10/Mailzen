@@ -27,7 +27,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 
 ## Blocked
 
-- **GitHub push:** no `gh` CLI and SSH to GitHub is rejected on this Mac; no repo URL yet. The user chose to build locally first. Branches, merges and tags are made locally; push them all with `git push -u origin --all && git push origin --tags` once access works.
+- ~~**GitHub push**~~ resolved 2026-11-29: remote `origin` = `https://github.com/chandrabhanst10/hunting.git` (HTTPS). `main`, every `feature/*` branch and tags `v0.01`–`v0.20` are pushed.
 - **Live tests deferred (user decision, 2026-11-29):** the user will fill the `<FILL>` keys in `backend/.env` later and asked for the whole app to be built first. Each feature is committed after lint, typecheck and automated tests (mongodb-memory-server + fakes) pass; the live curl checks below are run once the keys arrive.
 
 ## Live tests pending
@@ -105,6 +105,6 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 32 | Report search + pagination | ✅ | `report.test.ts` (escaped regex, cursor pages); live search |
 | 33 | Validation, rate limits, secure headers, no secrets in logs | ✅ | zod everywhere; `serverCore.test.ts` (helmet, 20 kb, redaction); rate-limit tests |
 | 34 | UptimeRobot ping + Sentry | 🟡 | `/health` pings Mongo (tested, 200/503); Sentry init when `SENTRY_DSN` set. Accounts to be created by the user (README) |
-| 35 | GitHub Actions CI | 🟡 | `.github/workflows/ci.yml` (backend + mobile). Runs once the repo is pushed |
+| 35 | GitHub Actions CI | 🟡 | `.github/workflows/ci.yml` (backend + mobile). Repo pushed 2026-11-29; check the first Actions run on GitHub |
 | 36 | Unit + integration tests | ✅ | 85 tests, 92.72 % lines |
 | 37 | README with setup, deploy, Apps Script, secrets backup | ✅ | `README.md` |

@@ -1,3 +1,4 @@
+import type { ColorValue } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
@@ -28,7 +29,7 @@ export type IconName =
 interface IconProps {
   name: IconName;
   size?: number;
-  color: string;
+  color: ColorValue;
   strokeWidth?: number;
 }
 
@@ -49,7 +50,7 @@ export function Icon({ name, size = 20, color, strokeWidth = 2 }: IconProps) {
 }
 
 type PathProps = {
-  stroke: string;
+  stroke: ColorValue;
   strokeWidth: number;
   fill: 'none';
   strokeLinecap: 'round';

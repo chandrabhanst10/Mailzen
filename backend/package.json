@@ -16,7 +16,8 @@
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
     "logout-all": "tsx --env-file=.env src/scripts/logout-all.ts",
-    "reset-password": "tsx --env-file=.env src/scripts/reset-password.ts"
+    "reset-password": "tsx --env-file=.env src/scripts/reset-password.ts",
+    "set-atlas-password": "tsx src/scripts/set-atlas-password.ts"
   },
   "dependencies": {
     "@sentry/node": "^11.20.0",

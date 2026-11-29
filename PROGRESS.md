@@ -30,6 +30,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 24 | Rename to Mailzen; From = user's own name; no app trace in outgoing mail; Render env files (user request) | ✅ | see git log | v0.24 | backend 110 tests incl. `genuine.test.ts`; mobile tsc, lint, export ios |
 | 25 | Remove seed-user script and SEED_USER_* keys (accounts come from sign-up) | ✅ | see git log | v0.25 | backend 110 tests; lint, typecheck |
 | 26 | Remove last unused code; fix single-user wording (user request) | ✅ | see git log | v0.26 | backend 110 tests; mobile tsc, lint, export ios |
+| 27 | Atlas connected; whole-app live E2E against Atlas; `npm run set-atlas-password` | ✅ | see git log | v0.27 | whole-app live E2E 44/44 on Atlas `mailzen_dev` + real Cloudinary + Gmail relay |
 
 ## Blocked
 
@@ -38,10 +39,10 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 
 ## Live tests pending
 
-- [ ] 02 `curl /health` against Atlas → `{ok:true}` — **blocked: Atlas `bad auth` (user to reset the DB user's password)**
-- [ ] 03 sign up in the app against Atlas `mailzen_dev` (replaces the removed seed-user check) — **blocked by 02**
-- [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
-- [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`
+- [x] 02 `/health` against Atlas → `{"ok":true}` 200 (2026-11-29) ✅
+- [x] 03 sign-up against Atlas `mailzen_dev` — whole-app live E2E 2026-11-29 ✅
+- [x] 04 login, refresh rotation, password change ending old tokens — whole-app live E2E against Atlas ✅ (lockout and `TOKEN_REUSED` covered by tests and the earlier local live run)
+- [x] 05 duplicate designation → `DESIGNATION_EXISTS` against Atlas ✅
 - [x] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`. 2026-11-29: uploaded 1287-byte PDF to `job-mailer/resumes/…`, signed download 200 starting `%PDF-`, 404 after delete ✅
 - [x] 07 template create / replace → old Cloudinary file gone / designation delete blocked — whole-app live E2E 2026-11-29 ✅
 - [x] 08 live `PUT /v1/mail-connection` passes the real ping; secret stored encrypted — 2026-11-29 ✅
@@ -50,6 +51,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [~] 09 live send + test mail reported `sent` by the relay; same `clientRequestId` gave the same send (no second mail) — **user to confirm the emails arrived with the PDF**
 
 ## Notes
+
+- **Feature 27 (2026-11-29):** Atlas login fixed by the user; `backend/.env` (`mailzen_dev`) and `deploy/render.env` (`mailzen`) both connect. `/health` 200 with the Mongo ping. Whole-app live E2E against Atlas: 44/44 (2 more real emails to `LIVE_TEST_RECIPIENT`); afterwards all six collections are empty with their indexes in place. New `npm run set-atlas-password` updates the password in both files from a hidden prompt and tests the connection.
 
 - **Feature 26 (2026-11-29):** removed `COMPANY_TOKEN`, the never-raised `UNKNOWN_PLACEHOLDER` code, `LIVE_TEST_RECIPIENT` from the server config (live test scripts read it from the environment directly) and 9 design tokens no screen used. OpenAPI and PROGRESS no longer describe a single-user app.
 

@@ -13,6 +13,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 07 | Templates CRUD | ✅ (live pending) | 62b27c9 | v0.07 | lint, typecheck, 51 tests |
 | 08 | Apps Script relay + mail connection | ✅ (live pending) | 0e0c750 | v0.08 | lint, typecheck, 60 tests |
 | 09 | Preview, send, worker, quota, test mail | ✅ (live pending) | 7608b5a | v0.09 | lint, typecheck, 79 tests |
+| 10 | Report, retry, openapi | ✅ | 265dda6 | v0.10 | lint, typecheck, 83 tests, 92.6% line coverage |
 
 ## Blocked
 
@@ -29,3 +30,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
 - [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
 - [ ] 09 one live test mail with the PDF reaches `LIVE_TEST_RECIPIENT` (user confirms); resending the same `clientRequestId` creates no second mail
+
+## Notes
+
+- Mobile uses **Expo SDK 58** (expo 58.1.0, React Native 0.88). `create-expo-app`'s default template moved to SDK 58, which Expo's SDK 58 post tied to the App Store Expo Go release. Check Expo Go → Settings shows SDK 58.
+- **Face ID in Expo Go:** the SDK 58 docs say Face ID is not available to projects running in Expo Go on iOS; `authenticateAsync` falls back to the device passcode there. The lock screen works (passcode); real Face ID needs a development build.

@@ -9,3 +9,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 ## Blocked
 
 - **GitHub push:** no `gh` CLI and SSH to GitHub is rejected on this Mac; no repo URL yet. The user chose to build locally first. Branches, merges and tags are made locally; push them all with `git push -u origin --all && git push origin --tags` once access works.
+- **Live tests deferred (user decision, 2026-11-29):** the user will fill the `<FILL>` keys in `backend/.env` later and asked for the whole app to be built first. Each feature is committed after lint, typecheck and automated tests (mongodb-memory-server + fakes) pass; the live curl checks below are run once the keys arrive.
+
+## Live tests pending
+
+- [ ] 02 `curl /health` against Atlas → `{ok:true}`

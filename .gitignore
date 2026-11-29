@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.test
+.env.local
+*.env
+!.env.example
+.expo/
+.DS_Store
+*.log

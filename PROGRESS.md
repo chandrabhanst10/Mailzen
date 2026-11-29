@@ -9,7 +9,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 03 | User + seed script | ✅ (live pending) | bdf9539 | v0.03 | lint, typecheck, 16 tests |
 | 04 | Auth + login history + scripts | ✅ (live pending) | 3c4e8a6 | v0.04 | lint, typecheck, 29 tests |
 | 05 | Designations CRUD | ✅ (live pending) | 8ec06bf | v0.05 | lint, typecheck, 34 tests |
-| 06 | PDF safety + Cloudinary | ✅ (live pending) | 7b93a69 | v0.06 | lint, typecheck, 45 tests |
+| 06 | PDF safety + Cloudinary | ✅ (live ✅) | 7b93a69 | v0.06 | lint, typecheck, 45 tests |
 | 07 | Templates CRUD | ✅ (live pending) | 62b27c9 | v0.07 | lint, typecheck, 51 tests |
 | 08 | Apps Script relay + mail connection | ✅ (live pending) | 0e0c750 | v0.08 | lint, typecheck, 60 tests |
 | 09 | Preview, send, worker, quota, test mail | ✅ (live pending) | 7608b5a | v0.09 | lint, typecheck, 79 tests |
@@ -36,7 +36,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 03 `npm run seed-user` creates the user in `job_mailer_dev` and refuses a second time
 - [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
 - [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`
-- [ ] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`
+- [x] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`. 2026-11-29: uploaded 1287-byte PDF to `job-mailer/resumes/…`, signed download 200 starting `%PDF-`, 404 after delete ✅
 - [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
 - [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
 - [ ] 13 user opens the app in Expo Go and sends one test mail to themselves
@@ -87,7 +87,7 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 14 | Designation with a template can't be deleted | ✅ | `designations.test.ts`, `templates.test.ts` (409 `DESIGNATION_HAS_TEMPLATE`); UI disables delete |
 | 15 | One template per designation; only existing designations | ✅ | `templates.test.ts` (`TEMPLATE_EXISTS`, `DESIGNATION_NOT_FOUND`) |
 | 16 | Template add/edit/delete with `{{company}}` | ✅ | `templates.test.ts`, `utils.test.ts`; editor with `+ {{company}}` chip |
-| 17 | Resume: PDF ≤ 5 MB, safety check, private Cloudinary, old file deleted | 🟡 | `pdfSafety.test.ts`, `templates.test.ts` (old file deleted on fake storage); live: JavaScript PDF → `RESUME_INVALID`. Real Cloudinary upload/delete pending keys |
+| 17 | Resume: PDF ≤ 5 MB, safety check, private Cloudinary, old file deleted | 🟡 | `pdfSafety.test.ts`, `templates.test.ts` (old file deleted on fake storage); live: JavaScript PDF → `RESUME_INVALID`. Real Cloudinary upload/signed download/delete passed 2026-11-29 (smoke test); template replace via API pending Atlas |
 | 18 | "Send test mail to myself" | 🟡 | `sends.test.ts` (test mail to own address, "Test Company"); live mail pending relay |
 | 19 | HR email field with validation | ✅ | zod email on backend (`sends.test.ts`) and in the Send screen |
 | 20 | Required company; fills `{{company}}`; saved in report | ✅ | `sends.test.ts` (render + snapshot), `report.test.ts` |

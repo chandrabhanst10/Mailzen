@@ -3,8 +3,8 @@ info:
   title: Mailzen API
   version: 1.0.0
   description: |
-    Single-user API for sending job-application emails from my Gmail through a
-    Google Apps Script relay. JSON only. Every error has the shape
+    Mailzen API: each account sends job-application emails from its own Gmail through
+    its own Google Apps Script relay. JSON only. Every error has the shape
     `{ "error": { "code": "STRING_CODE", "message": "Human readable", ...extra } }`.
 servers:
   - url: http://localhost:4000

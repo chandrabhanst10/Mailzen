@@ -26,7 +26,6 @@ export const envSchema = z.object({
   SENTRY_DSN: optionalString,
   // The logger reads it at startup (before this parse), so it is only documented and checked here.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  LIVE_TEST_RECIPIENT: optionalString,
   // Lets new people create an account from the app. Set to "false" to close sign-up.
   ALLOW_REGISTRATION: z
     .enum(['true', 'false'])

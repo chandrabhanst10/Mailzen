@@ -49,10 +49,6 @@ export const radius = {
 export const spacing = {
   screen: 20,
   screenLogin: 24,
-  xs: 8,
-  sm: 12,
-  md: 16,
-  lg: 20,
 } as const;
 
 export const fonts = {
@@ -66,11 +62,6 @@ export type FontWeightName = keyof typeof fonts;
 
 export const type = {
   pageTitle: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
-  navTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26 },
-  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21 },
-  bodyLarge: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22 },
-  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
-  caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
   sectionHeader: {
     fontFamily: fonts.semibold,
     fontSize: 12,

@@ -106,7 +106,8 @@ export function authRouter(jwtSecret: string, limits: RateLimits): Router {
     });
   });
 
-  router.post('/refresh', limits.login, async (req, res) => {
+  // Refresh is covered by the global limit only; the strict limit is for password sign-in.
+  router.post('/refresh', async (req, res) => {
     const body = parseOrThrow(refreshSchema, req.body);
     const { refreshToken, session } = await rotateRefreshToken(body.refreshToken);
     const user = await User.findById(session.userId);

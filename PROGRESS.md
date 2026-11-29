@@ -14,6 +14,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 08 | Apps Script relay + mail connection | ✅ (live pending) | 0e0c750 | v0.08 | lint, typecheck, 60 tests |
 | 09 | Preview, send, worker, quota, test mail | ✅ (live pending) | 7608b5a | v0.09 | lint, typecheck, 79 tests |
 | 10 | Report, retry, openapi | ✅ | 265dda6 | v0.10 | lint, typecheck, 83 tests, 92.6% line coverage |
+| 11 | Expo scaffold, tokens, components, API client | ✅ | cefb5bd | v0.11 | tsc, expo lint, expo export ios, expo-doctor 20/20 |
 
 ## Blocked
 
@@ -35,3 +36,8 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 
 - Mobile uses **Expo SDK 58** (expo 58.1.0, React Native 0.88). `create-expo-app`'s default template moved to SDK 58, which Expo's SDK 58 post tied to the App Store Expo Go release. Check Expo Go → Settings shows SDK 58.
 - **Face ID in Expo Go:** the SDK 58 docs say Face ID is not available to projects running in Expo Go on iOS; `authenticateAsync` falls back to the device passcode there. The lock screen works (passcode); real Face ID needs a development build.
+
+## Local live checks (real backend on this Mac + in-memory MongoDB, no Atlas)
+
+- 03 seed-user: created the user, second run refused ✅
+- 04/12 curl: login 200; refresh rotates 200; reused refresh token → 401 `TOKEN_REUSED`; login history 200; 4 wrong passwords → `attemptsLeft` 4…1; 5th → 423 `ACCOUNT_LOCKED` ✅

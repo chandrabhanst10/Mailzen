@@ -5,6 +5,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | # | Feature | Status | Merge commit | Tag | Tests |
 |---|---------|--------|--------------|-----|-------|
 | 01 | Scaffold | ✅ | (direct on main) | v0.01 | lint, typecheck, 4 env tests pass |
+| 02 | Server core | ✅ (live pending) | 880d7b2 | v0.02 | lint, typecheck, 11 tests |
 
 ## Blocked
 
@@ -14,3 +15,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 ## Live tests pending
 
 - [ ] 02 `curl /health` against Atlas → `{ok:true}`
+- [ ] 03 `npm run seed-user` creates the user in `job_mailer_dev` and refuses a second time

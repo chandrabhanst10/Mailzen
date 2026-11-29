@@ -2,11 +2,20 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './logger.js';
+import type { Env } from './config/env.js';
 import { createRateLimits } from './middleware/rateLimits.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { requireAuth } from './middleware/auth.js';
 import { healthRouter } from './routes/health.js';
+import { authRouter } from './routes/auth.js';
+import { securityRouter } from './routes/security.js';
 
-export function createApp(): Express {
+export interface AppDeps {
+  env: Env;
+}
+
+export function createApp(deps: AppDeps): Express {
+  const { env } = deps;
   const app = express();
   app.disable('x-powered-by');
   // Render puts one proxy in front of the service; needed for correct client IPs.
@@ -29,6 +38,10 @@ export function createApp(): Express {
   app.use(healthRouter());
   app.use(limits.global);
   app.use(express.json({ limit: '20kb' }));
+
+  const auth = requireAuth(env.JWT_ACCESS_SECRET);
+  app.use('/v1/auth', authRouter(env.JWT_ACCESS_SECRET, limits));
+  app.use('/v1/security', auth, securityRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -3,13 +3,14 @@ import request from 'supertest';
 import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { createApp } from '../src/app.js';
+import { getEnv } from '../src/config/env.js';
 import { redactPaths } from '../src/logger.js';
 import { startTestDb, stopTestDb } from './helpers/db.js';
 import { disconnectDb } from '../src/db/connect.js';
 import { errCode } from './helpers/http.js';
 
 describe('server core', () => {
-  const app = createApp();
+  const app = createApp({ env: getEnv() });
 
   beforeAll(startTestDb);
   afterAll(stopTestDb);

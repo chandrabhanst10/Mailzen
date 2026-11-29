@@ -9,7 +9,7 @@ async function main(): Promise<void> {
   await connectDb(env.MONGODB_URI);
   logger.info('connected to MongoDB');
 
-  const app = createApp();
+  const app = createApp({ env });
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, 'server listening');
   });

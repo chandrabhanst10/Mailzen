@@ -15,6 +15,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 09 | Preview, send, worker, quota, test mail | ✅ (live pending) | 7608b5a | v0.09 | lint, typecheck, 79 tests |
 | 10 | Report, retry, openapi | ✅ | 265dda6 | v0.10 | lint, typecheck, 83 tests, 92.6% line coverage |
 | 11 | Expo scaffold, tokens, components, API client | ✅ | cefb5bd | v0.11 | tsc, expo lint, expo export ios, expo-doctor 20/20 |
+| 12 | Login, app lock, tabs, banners | ✅ | e891d29 | v0.12 | tsc, expo lint, expo export ios; auth APIs curled locally |
 
 ## Blocked
 
@@ -30,6 +31,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - [ ] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`
 - [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
 - [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
+- [ ] 13 user opens the app in Expo Go and sends one test mail to themselves
 - [ ] 09 one live test mail with the PDF reaches `LIVE_TEST_RECIPIENT` (user confirms); resending the same `clientRequestId` creates no second mail
 
 ## Notes
@@ -41,3 +43,4 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 
 - 03 seed-user: created the user, second run refused ✅
 - 04/12 curl: login 200; refresh rotates 200; reused refresh token → 401 `TOKEN_REUSED`; login history 200; 4 wrong passwords → `attemptsLeft` 4…1; 5th → 423 `ACCOUNT_LOCKED` ✅
+- 05/13 curl: quota 200 `{remaining:100,limit:100}`; mail-connection `{connected:false}`; designation create 201, list 200, duplicate → 409 `DESIGNATION_EXISTS`; templates `[]`; preview and send → 409 `MAIL_NOT_CONNECTED` (relay not deployed yet) ✅

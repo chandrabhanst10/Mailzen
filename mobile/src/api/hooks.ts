@@ -218,7 +218,7 @@ export function useSendTestMail() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) =>
-      apiRequest(`/v1/templates/${id}/test`, { method: 'POST', schema: s.testMail }),
+      apiRequest(`/v1/templates/${id}/test`, { method: 'POST', schema: s.sendQueued }),
     onSuccess: () => invalidate(keys.sendsAll, keys.quota),
   });
 }
@@ -227,13 +227,6 @@ export interface DraftInput {
   hrEmail: string;
   company: string;
   designationId: string;
-}
-
-export function usePreview() {
-  return useMutation({
-    mutationFn: (draft: DraftInput) =>
-      apiRequest('/v1/sends/preview', { method: 'POST', body: { json: draft }, schema: s.preview }),
-  });
 }
 
 export function useSend() {

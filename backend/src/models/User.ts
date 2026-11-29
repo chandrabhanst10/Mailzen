@@ -1,4 +1,4 @@
-import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
+import { Schema, model, type HydratedDocument } from 'mongoose';
 
 export interface MailConnection {
   scriptUrlEnc: string;
@@ -29,7 +29,6 @@ export interface UserAttrs {
 }
 
 export type UserDoc = HydratedDocument<UserAttrs>;
-export type UserId = Types.ObjectId;
 
 const mailConnectionSchema = new Schema<MailConnection>(
   {

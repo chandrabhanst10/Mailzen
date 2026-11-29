@@ -18,14 +18,12 @@ export const loginResponse = z.object({
 export const meResponse = z.object({ user: authUser });
 
 export const quota = z.object({ remaining: z.number(), limit: z.number() });
-export type Quota = z.infer<typeof quota>;
 
 export const mailConnection = z.object({
   connected: z.boolean(),
   senderEmail: z.string().optional(),
   connectedAt: z.string().optional(),
 });
-export type MailConnection = z.infer<typeof mailConnection>;
 
 export const designation = z.object({ id: z.string(), name: z.string(), hasTemplate: z.boolean() });
 export type Designation = z.infer<typeof designation>;
@@ -41,7 +39,6 @@ export const templateSummary = z.object({
   subject: z.string(),
   resume: resumeSummary,
 });
-export type TemplateSummary = z.infer<typeof templateSummary>;
 export const templates = z.array(templateSummary);
 
 export const template = templateSummary.extend({
@@ -50,7 +47,6 @@ export const template = templateSummary.extend({
 });
 export type Template = z.infer<typeof template>;
 
-export const testMail = z.object({ sendId: z.string() });
 
 export const preview = z.object({
   to: z.string(),
@@ -65,7 +61,6 @@ export const preview = z.object({
 export type Preview = z.infer<typeof preview>;
 
 export const SEND_STATUSES = ['queued', 'processing', 'sent', 'failed'] as const;
-export type SendStatus = (typeof SEND_STATUSES)[number];
 
 export const sendQueued = z.object({ id: z.string(), status: z.enum(SEND_STATUSES) });
 
@@ -89,7 +84,6 @@ export const sendsPage = z.object({
   nextCursor: z.string().nullable(),
   summary: z.object({ total: z.number(), today: z.number(), failed: z.number() }),
 });
-export type SendsPage = z.infer<typeof sendsPage>;
 
 export const loginEvent = z.object({
   id: z.string(),

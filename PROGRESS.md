@@ -26,6 +26,7 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 | 20 | Final run | ✅ (live pending) | see git log | v0.20 | backend 85 tests, 92.72% lines, audit 0 high; mobile tsc, lint, doctor 20/20, export ios, audit 0 high |
 | 21 | Full auth: sign-up, profile, forgot/reset password, delete account (user request, beyond the spec) | ✅ (reset mail live pending) | see git log | v0.21 | backend 104 tests, 93.1% lines; mobile tsc, lint, export ios; 38-step curl E2E + 9-step app-client E2E |
 | 22 | axios API client + react-hook-form/zod forms (user request) | ✅ | see git log | v0.22 | mobile tsc, lint, export ios; 29-step axios + schema harness against the real backend (incl. real Cloudinary multipart upload) |
+| 23 | Env cleanup, dead-code removal, whole-app live E2E, gap analysis (user request) | ✅ | see git log | v0.23 | backend 104 tests; whole-app live E2E 44/44 (real Cloudinary + Gmail relay); mobile tsc, lint |
 
 ## Blocked
 
@@ -34,18 +35,20 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 
 ## Live tests pending
 
-- [ ] 02 `curl /health` against Atlas → `{ok:true}`
+- [ ] 02 `curl /health` against Atlas → `{ok:true}` — **blocked: Atlas `bad auth` (user to reset the DB user's password)**
 - [ ] 03 `npm run seed-user` creates the user in `job_mailer_dev` and refuses a second time
 - [ ] 04 live curl: login OK; 5 wrong passwords → `ACCOUNT_LOCKED`; refresh rotates; reused token → `TOKEN_REUSED`
 - [ ] 05 live curl: duplicate designation → `DESIGNATION_EXISTS`
 - [x] 06 live Cloudinary upload/download/delete: `npx tsx --env-file=.env test/live/cloudinary-smoke.ts`. 2026-11-29: uploaded 1287-byte PDF to `job-mailer/resumes/…`, signed download 200 starting `%PDF-`, 404 after delete ✅
-- [ ] 07 live curl: create template → replace resume → old file gone from Cloudinary → designation with template can't be deleted
-- [ ] 08 user deploys `apps-script/Code.gs`; live `PUT /v1/mail-connection` passes the ping
+- [x] 07 template create / replace → old Cloudinary file gone / designation delete blocked — whole-app live E2E 2026-11-29 ✅
+- [x] 08 live `PUT /v1/mail-connection` passes the real ping; secret stored encrypted — 2026-11-29 ✅
 - [ ] 13 user opens the app in Expo Go and sends one test mail to themselves
 - [x] 21 reset email live: relay ping OK (quota 100); `POST /v1/auth/forgot-password` for an account on `LIVE_TEST_RECIPIENT` → 202, no relay error, quota 100 → 98; the user confirmed the code email arrived (2026-11-29). Finishing the reset with the emailed code was skipped at the user's choice (covered by tests).
-- [ ] 09 one live test mail with the PDF reaches `LIVE_TEST_RECIPIENT` (user confirms); resending the same `clientRequestId` creates no second mail
+- [~] 09 live send + test mail reported `sent` by the relay; same `clientRequestId` gave the same send (no second mail) — **user to confirm the emails arrived with the PDF**
 
 ## Notes
+
+- **Feature 23 (2026-11-29):** `backend/.env` fixed (duplicated `MONGODB_URI=` prefix, database `api_monitor` → `job_mailer_dev`, `SEED_USER_PASSWORD` `<FILL>` → empty, added `LOG_LEVEL`, `ALLOW_REGISTRATION`). **Atlas still rejects the credentials (`bad auth`) — the user must reset the database user's password.** `.env.example` files rewritten; `LOG_LEVEL` validated. Removed `cors`/`@types/cors` and unused code. Test-mail endpoint now returns `{ id, status }`. Whole-app live E2E (`backend/test/live/whole-app.e2e.mjs`): 44/44 with real Cloudinary and relay; 4 real emails went to `LIVE_TEST_RECIPIENT` over two runs. Gap list: `docs/GAP_ANALYSIS.md`. Nodemailer not adopted: Render free blocks outbound SMTP.
 
 - **Feature 22 (2026-11-29, user request):** `mobile/src/api/client.ts` is now one axios instance (`api`): base URL, 60 s timeout, Bearer token in a request interceptor, a response interceptor that does one shared refresh on 401 and replays the request, one retry on network failure, slow-request banner, errors mapped to `ApiError`. `apiRequest()` keeps its signature (now on axios + zod response check), so hooks did not change. Every form uses react-hook-form with zod schemas from `mobile/src/validation/forms.ts` (limits mirror the backend) via `@hookform/resolvers`; server error codes are put on the matching field (`setServerFieldError`). Versions: axios 1.21.1, react-hook-form 7.92.0, @hookform/resolvers 7.0.6 (newest release older than two weeks; 7.0.9 was 5 days old). Also fixed: `TextField` let a caller's `onBlur` replace its own, so the focus border stuck after leaving a field. Harness (real `client.ts` + `forms.ts`, keychain stubbed, real backend + Cloudinary): 29/29; server log shows exactly 1 refresh for 3 parallel expired-token requests.
 

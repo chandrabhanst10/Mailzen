@@ -656,7 +656,13 @@ paths:
             content:
               {
                 application/json:
-                  { schema: { type: object, properties: { sendId: { type: string } } } },
+                  {
+                    schema:
+                      {
+                        type: object,
+                        properties: { id: { type: string }, status: { const: queued } },
+                      },
+                  },
               },
           }
         '404': { $ref: '#/components/responses/Error' }

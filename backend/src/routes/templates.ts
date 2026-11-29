@@ -196,7 +196,8 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
   router.post('/:id/test', async (req, res) => {
     const id = parseObjectId(req.params.id);
     const send = await queueTestMail(currentUser(res), id, quotaDeps);
-    res.status(202).json({ sendId: send.id });
+    // Same shape as POST /v1/sends.
+    res.status(202).json({ id: send.id, status: send.status });
   });
 
   router.delete('/:id', async (req, res) => {

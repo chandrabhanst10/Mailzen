@@ -15,8 +15,3 @@ export async function authenticate(mode: UnlockMode): Promise<boolean> {
   });
   return result.success;
 }
-
-export async function canUseDeviceAuth(): Promise<boolean> {
-  const level = await LocalAuthentication.getEnrolledLevelAsync();
-  return level !== LocalAuthentication.SecurityLevel.NONE;
-}

@@ -104,7 +104,7 @@ export class MailWorker {
         body: job.body,
         attachmentUrl: this.deps.storage.signedUrl(job.resumePublicId, SIGNED_URL_TTL_SECONDS),
         attachmentName: job.resumeFileName,
-        senderName: this.deps.senderName,
+        senderName: user?.name || this.deps.senderName,
       });
       job.status = 'sent';
       job.sentAt = new Date();

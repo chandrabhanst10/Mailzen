@@ -23,10 +23,14 @@ function doPost(e) {
     }
     if (req.action === 'send') {
       if (MailApp.getRemainingDailyQuota() < 1) return json_({ ok: false, code: 'QUOTA_EXCEEDED' });
-      var resp = UrlFetchApp.fetch(req.attachmentUrl, { muteHttpExceptions: true });
-      if (resp.getResponseCode() !== 200) return json_({ ok: false, code: 'ATTACHMENT_FETCH_FAILED' });
-      var blob = resp.getBlob().setName(req.attachmentName).setContentType('application/pdf');
-      GmailApp.sendEmail(req.to, req.subject, req.body, { name: req.senderName, attachments: [blob] });
+      var options = { name: req.senderName };
+      // Account emails (password reset codes) have no attachment.
+      if (req.attachmentUrl) {
+        var resp = UrlFetchApp.fetch(req.attachmentUrl, { muteHttpExceptions: true });
+        if (resp.getResponseCode() !== 200) return json_({ ok: false, code: 'ATTACHMENT_FETCH_FAILED' });
+        options.attachments = [resp.getBlob().setName(req.attachmentName).setContentType('application/pdf')];
+      }
+      GmailApp.sendEmail(req.to, req.subject, req.body, options);
       return json_({ ok: true });
     }
     return json_({ ok: false, code: 'BAD_ACTION' });

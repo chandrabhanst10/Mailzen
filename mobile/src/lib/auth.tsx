@@ -17,7 +17,7 @@ import {
   saveTokens,
   sessionEndedStore,
 } from '@/api/client';
-import { loginResponse } from '@/api/schemas';
+import { loginResponse, type AuthUser } from '@/api/schemas';
 import { deleteItem, getItem, KEYS, setItem } from './secureStore';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -26,6 +26,8 @@ interface AuthApi {
   status: Status;
   email: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Creates the account and signs in. */
+  register: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** After change-password / logout-all: the server already ended every session. */
   endLocalSession: () => Promise<void>;
@@ -65,18 +67,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [endLocalSession],
   );
 
-  const signIn = useCallback(async (rawEmail: string, password: string) => {
-    const res = await apiRequest('/v1/auth/login', {
-      method: 'POST',
-      auth: false,
-      body: { json: { email: rawEmail.trim(), password, deviceName: DEVICE_NAME } },
-      schema: loginResponse,
-    });
-    await saveTokens(res.accessToken, res.refreshToken);
-    await setItem(KEYS.userEmail, res.user.email);
-    setEmail(res.user.email);
-    setStatus('signedIn');
-  }, []);
+  const startSession = useCallback(
+    async (res: { accessToken: string; refreshToken: string; user: AuthUser }) => {
+      await saveTokens(res.accessToken, res.refreshToken);
+      await setItem(KEYS.userEmail, res.user.email);
+      queryClient.setQueryData(['me'], res.user);
+      setEmail(res.user.email);
+      setStatus('signedIn');
+    },
+    [queryClient],
+  );
+
+  const signIn = useCallback(
+    async (rawEmail: string, password: string) => {
+      const res = await apiRequest('/v1/auth/login', {
+        method: 'POST',
+        auth: false,
+        body: { json: { email: rawEmail.trim(), password, deviceName: DEVICE_NAME } },
+        schema: loginResponse,
+      });
+      await startSession(res);
+    },
+    [startSession],
+  );
+
+  const register = useCallback(
+    async (name: string, rawEmail: string, password: string) => {
+      const res = await apiRequest('/v1/auth/register', {
+        method: 'POST',
+        auth: false,
+        body: {
+          json: { name: name.trim(), email: rawEmail.trim(), password, deviceName: DEVICE_NAME },
+        },
+        schema: loginResponse,
+      });
+      await startSession(res);
+    },
+    [startSession],
+  );
 
   const signOut = useCallback(async () => {
     const refreshToken = currentRefreshToken();
@@ -91,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endLocalSession]);
 
   const api = useMemo(
-    () => ({ status, email, signIn, signOut, endLocalSession }),
-    [status, email, signIn, signOut, endLocalSession],
+    () => ({ status, email, signIn, register, signOut, endLocalSession }),
+    [status, email, signIn, register, signOut, endLocalSession],
   );
   return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>;
 }

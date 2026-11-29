@@ -28,6 +28,11 @@ export const envSchema = z.object({
   SEED_USER_PASSWORD: optionalString,
   LIVE_TEST_RECIPIENT: optionalString,
   SENDER_NAME: z.string().min(1).default('Chandrabhan Singh Thakur'),
+  // Lets new people create an account from the app. Set to "false" to close sign-up.
+  ALLOW_REGISTRATION: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   TZ_DISPLAY: z.string().min(1).default('Asia/Kolkata'),
   DAILY_SEND_LIMIT: z.coerce.number().int().positive().default(100),
 });

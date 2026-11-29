@@ -11,7 +11,7 @@ import { Screen } from '@/components/Screen';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
-import { useDesignations, useMailConnection, useTemplates } from '@/api/hooks';
+import { useDesignations, useMailConnection, useMe, useTemplates } from '@/api/hooks';
 import { errorMessage } from '@/api/errors';
 import { Banner } from '@/components/Banner';
 import { useAuth } from '@/lib/auth';
@@ -23,6 +23,7 @@ export default function SettingsScreen() {
   const toast = useToast();
   const { signOut, email } = useAuth();
   const lock = useLock();
+  const me = useMe();
   const connection = useMailConnection();
   const designations = useDesignations();
   const templates = useTemplates();
@@ -40,6 +41,7 @@ export default function SettingsScreen() {
             void connection.refetch();
             void designations.refetch();
             void templates.refetch();
+            void me.refetch();
           }}
         />
       }
@@ -48,6 +50,11 @@ export default function SettingsScreen() {
         <AppText accessibilityRole="header" style={type.pageTitle}>
           Settings
         </AppText>
+        {me.data?.name ? (
+          <AppText size={15} weight="semibold">
+            {me.data.name}
+          </AppText>
+        ) : null}
         {email ? (
           <AppText size={13} color={colors.textMuted}>
             {email}
@@ -68,6 +75,18 @@ export default function SettingsScreen() {
           }}
         />
       ) : null}
+
+      <View>
+        <SectionHeader title="Account" />
+        <Card>
+          <ListRow
+            title="Profile"
+            subtitle="Name, email, delete account"
+            chevron
+            onPress={() => router.push('/profile')}
+          />
+        </Card>
+      </View>
 
       <View>
         <SectionHeader title="Mail sending" />

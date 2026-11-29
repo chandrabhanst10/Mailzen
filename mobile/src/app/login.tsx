@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { z } from 'zod';
 import { AppIcon } from '@/components/AppIcon';
 import { AppText } from '@/components/AppText';
@@ -24,6 +25,7 @@ type Problem =
   | { kind: 'error'; message: string };
 
 export default function LoginScreen() {
+  const router = useRouter();
   const { signIn } = useAuth();
   const offline = useIsOffline();
   const [email, setEmail] = useState('');
@@ -142,16 +144,23 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.footer}>
-        <AppText size={13} color={colors.textMuted} style={styles.center}>
-          Forgot password? Run{' '}
-          <AppText size={13} weight="semibold" color={colors.label}>
-            npm run reset-password
-          </AppText>{' '}
-          on your laptop.
-        </AppText>
-        <AppText size={13} color={colors.textMuted} style={styles.center}>
-          Single-user app · Sign-up is disabled
-        </AppText>
+        <Button
+          label="Forgot password?"
+          variant="secondary"
+          size="small"
+          onPress={() => router.push('/forgot-password')}
+        />
+        <View style={styles.signUpRow}>
+          <AppText size={14} color={colors.textSecondary}>
+            New here?
+          </AppText>
+          <Button
+            label="Create account"
+            variant="secondary"
+            size="small"
+            onPress={() => router.push('/register')}
+          />
+        </View>
       </View>
     </Screen>
   );
@@ -161,6 +170,6 @@ const styles = StyleSheet.create({
   top: { gap: 20, marginTop: 32, marginBottom: 8 },
   titles: { gap: 6 },
   form: { gap: 16 },
-  footer: { gap: 6, marginTop: 24 },
-  center: { textAlign: 'center' },
+  footer: { gap: 16, marginTop: 24, alignItems: 'center' },
+  signUpRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

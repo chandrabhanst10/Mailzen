@@ -1,6 +1,6 @@
 # Job Mailer
 
-A personal, single-user iOS app (run through **Expo Go**) for sending job applications from **your own Gmail**.
+An iOS app (run through **Expo Go**) for sending job applications from **your own Gmail**. Anyone can create an account; each account connects its own Gmail relay and sees only its own data.
 
 Enter an HR email, a company name and a designation. The app picks that designation's template (subject, body and resume PDF), fills in `{{company}}`, shows a preview, and sends it from your Gmail with the resume attached. Every send is kept in a permanent **Sent report**.
 
@@ -13,7 +13,9 @@ Enter an HR email, a company name and a designation. The app picks that designat
 
 | # | Screen | What it does |
 |---|---|---|
-| 1 | Login | Email + password. Shows attempts left, then "Locked until HH:MM" after 5 wrong passwords |
+| 1 | Login | Email + password. Shows attempts left, then "Locked until HH:MM" after 5 wrong passwords. Links to sign-up and forgot password |
+| 1a | Create account | Name, email, password + confirm. Signs you in straight away |
+| 1b | Forgot password | Emails a 6-digit code (15 min), then set a new password |
 | 2 | App lock | Face ID / passcode on cold start and after 60 s in the background |
 | 3 | Send | Today's limit, HR email, company, designation (only those with a template), auto-selected template |
 | 4 | Preview | To / From / Subject / body with `{{company}}` filled in, resume chip, duplicate warning |
@@ -24,6 +26,7 @@ Enter an HR email, a company name and a designation. The app picks that designat
 | 9 | Email templates | One card per template |
 | 10 | Template editor | Designation, subject, body with `+ {{company}}`, resume PDF, test mail to yourself |
 | 11 | Security | Change password, login history, sign out of all devices |
+| 12 | Profile | Edit your name (the From name on your emails), see your email, delete the account |
 
 ## 1. Free accounts you need
 
@@ -53,6 +56,7 @@ Enter an HR email, a company name and a designation. The app picks that designat
 
 Notes:
 - After editing `Code.gs`, use **Deploy → Manage deployments → Edit → New version**, so the URL stays the same.
+- **Password reset emails** go through the server's own relay: `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` in the backend env (on Render too). Without them, "Forgot password" answers *not set up yet*. The reset mail has no attachment, which needs the `Code.gs` from 2026-11-29 or later. If yours is older, paste the new `Code.gs` and deploy a new version.
 - Google's limit for a consumer Gmail is **100 recipients per day**, counted over a rolling 24 hours. The app's limit is also 100. It also reads Google's real remaining quota and uses the lower of the two.
 
 ## 3. Backend
@@ -63,7 +67,7 @@ Notes:
 cd backend
 npm ci
 # backend/.env: fill MONGODB_URI, CLOUDINARY_*, APPS_SCRIPT_URL, SEED_USER_PASSWORD (see backend/.env.example)
-npm run seed-user          # creates the single user (refuses if one exists)
+npm run seed-user          # optional: creates the first account from SEED_USER_* (or sign up in the app)
 npm run dev                # http://localhost:4000, also starts the mail worker
 curl http://localhost:4000/health   # {"ok":true}
 ```
@@ -84,9 +88,9 @@ For local live tests, use a separate database name in `MONGODB_URI` (`…mongodb
    - Start command: `npm start`
    - Health check path: `/health`
 3. Environment variables (copy from `backend/.env`, with production values):
-   `NODE_ENV=production`, `MONGODB_URI` (database `job_mailer`), `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SENTRY_DSN` (optional), `SENDER_NAME`, `TZ_DISPLAY=Asia/Kolkata`, `DAILY_SEND_LIMIT=100`. Render sets `PORT` itself.
+   `NODE_ENV=production`, `MONGODB_URI` (database `job_mailer`), `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SENTRY_DSN` (optional), `SENDER_NAME`, `TZ_DISPLAY=Asia/Kolkata`, `DAILY_SEND_LIMIT=100`, `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` (for password reset emails), `ALLOW_REGISTRATION` (`true` by default; `false` closes sign-up). Render sets `PORT` itself.
 4. In Atlas → **Network Access**, allow `0.0.0.0/0`. Render's free tier has no fixed outbound IP.
-5. Seed the production user once, from your laptop: set `MONGODB_URI` in `backend/.env` to the production database and run `npm run seed-user -- --connect-relay`.
+5. Create your account by signing up in the app. (Or seed it from your laptop: set `MONGODB_URI` in `backend/.env` to the production database and run `npm run seed-user -- --connect-relay`.) If the app is only for you, set `ALLOW_REGISTRATION=false` on Render afterwards.
 
 ### UptimeRobot
 
@@ -139,7 +143,7 @@ Save these in your password manager:
 | `ENCRYPTION_KEY` | Render env + `backend/.env` | The saved relay URL and secret can no longer be decrypted. Generate a new key, then reconnect the mail relay in the app |
 | `JWT_ACCESS_SECRET` | Render env + `backend/.env` | Generate a new one. Everyone just signs in again |
 | `RELAY_SECRET` (`APPS_SCRIPT_SECRET`) | Apps Script Script Properties + `backend/.env` | Set a new value in both places and reconnect |
-| Your app password | You | Run `npm run reset-password` |
+| Your app password | You | Use **Forgot password?** in the app, or run `npm run reset-password -- you@example.com` |
 
 Generate new values with:
 
@@ -154,18 +158,21 @@ The real `.env` files are git-ignored. Only the `.env.example` files are committ
 
 | Command | What it does |
 |---|---|
-| `npm run seed-user` | Creates the single user from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`. Refuses if a user exists |
+| `npm run seed-user` | Creates the first account from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`. Refuses if any account exists (use sign-up after that) |
 | `npm run seed-user -- --connect-relay` | Same, and first pings the relay, then saves `APPS_SCRIPT_URL` + `APPS_SCRIPT_SECRET` encrypted |
-| `npm run logout-all` | Signs out every session |
-| `npm run reset-password` | Prompts for a new password (hidden), clears the lock and signs out every session |
+| `npm run logout-all` | Signs out every session of every account |
+| `npm run reset-password -- you@example.com` | Prompts for a new password (hidden), clears the lock and signs out every session. The email can be left out when there is only one account |
 
 ## 8. Security summary
 
 - argon2id passwords, at least 8 characters, and the 10k most common passwords are blocked. 5 wrong passwords lock sign-in for 15 minutes. Every attempt is logged.
-- 15-minute HS256 access tokens carry the token version. Refresh tokens are 48 random bytes, stored only as a SHA-256 hash, rotated on every use, and a reused refresh token ends the whole family.
+- 15-minute HS256 access tokens carry the token version. Refresh tokens are 48 random bytes, stored only as a SHA-256 hash, rotated on every use, and a reused refresh token ends the whole family. A token that was signed out simply stops working (it is not treated as theft). Logout-all, a password change and a password reset end every token at once.
+- Sign-up: 5 per hour per IP; the same password policy; `ALLOW_REGISTRATION=false` closes it. Every account's designations, templates, resumes and sends are separate.
+- Forgot password: always answers the same whether or not the email has an account. 6-digit code, stored only as a hash, valid 15 minutes, burned after 5 wrong tries, at most one email per minute. 5 code requests and 10 code checks per 15 min per IP.
+- Delete account needs the password again and removes every record and stored resume.
 - The relay URL and secret are stored with AES-256-GCM.
 - Uploads must be PDF, at most 5 MB, start with `%PDF-`, parse with pdf-lib, and contain no `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia` or `/XFA`. Only then are they uploaded.
-- helmet, a 20 kb JSON limit, rate limits (300 per 15 min overall, 10 sign-ins per 15 min, 30 sends per minute), zod on every input, escaped search regexes, and secrets redacted from logs.
+- helmet, a 20 kb JSON limit, rate limits (300 per 15 min overall, 10 sign-ins per 15 min, 5 sign-ups per hour, 30 sends per minute), zod on every input, escaped search regexes, and secrets redacted from logs.
 
 ## 9. Yearly maintenance
 

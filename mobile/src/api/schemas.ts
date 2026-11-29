@@ -1,10 +1,21 @@
 import { z } from 'zod';
 
+export const authUser = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  createdAt: z.string(),
+});
+export type AuthUser = z.infer<typeof authUser>;
+
+/** Same shape for sign-in and sign-up. */
 export const loginResponse = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
-  user: z.object({ email: z.string() }),
+  user: authUser,
 });
+
+export const meResponse = z.object({ user: authUser });
 
 export const quota = z.object({ remaining: z.number(), limit: z.number() });
 export type Quota = z.infer<typeof quota>;

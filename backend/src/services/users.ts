@@ -20,7 +20,10 @@ export async function createSingleUser(email: string, password: string): Promise
 
 /** Revokes every session of the user and invalidates all access tokens. */
 export async function logoutAll(userId: Types.ObjectId): Promise<void> {
-  await Session.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  await Session.updateMany(
+    { userId, revokedAt: null },
+    { $set: { revokedAt: new Date(), revokedReason: 'logout' } },
+  );
   await User.updateOne({ _id: userId }, { $inc: { tokenVersion: 1 } });
 }
 

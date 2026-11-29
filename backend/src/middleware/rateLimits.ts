@@ -18,6 +18,13 @@ export function createRateLimits() {
   return {
     global: limiter(15 * 60 * 1000, 300, 'Too many requests. Try again later.'),
     login: limiter(15 * 60 * 1000, 10, 'Too many sign-in attempts. Try again in 15 minutes.'),
+    register: limiter(
+      60 * 60 * 1000,
+      5,
+      'Too many new accounts from this network. Try again later.',
+    ),
+    forgotPassword: limiter(15 * 60 * 1000, 5, 'Too many reset requests. Try again in 15 minutes.'),
+    resetPassword: limiter(15 * 60 * 1000, 10, 'Too many reset attempts. Try again in 15 minutes.'),
     sends: limiter(60 * 1000, 30, 'Too many sends. Wait a minute and try again.'),
   };
 }

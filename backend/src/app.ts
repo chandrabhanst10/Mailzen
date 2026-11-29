@@ -54,7 +54,7 @@ export function createApp(deps: AppDeps): Express {
     encryptionKey: env.ENCRYPTION_KEY,
     dailyLimit: env.DAILY_SEND_LIMIT,
   };
-  app.use('/v1/auth', authRouter(env.JWT_ACCESS_SECRET, limits));
+  app.use('/v1/auth', authRouter({ env, relay, storage, limits }));
   app.use('/v1/security', auth, securityRouter());
   app.use('/v1/designations', auth, designationsRouter());
   app.use('/v1/templates', auth, templatesRouter(storage, quotaDeps));

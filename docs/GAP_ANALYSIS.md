@@ -47,7 +47,6 @@ Automated: backend 110 tests (93.6% lines), mobile typecheck + lint + iOS bundle
 | # | Gap | Fix |
 |---|---|---|
 | G8 | No automated UI tests for the mobile app (only typecheck, lint, bundle and the API-client harness). | Add `jest-expo` + React Native Testing Library tests for the forms and the client |
-| G9 | Face ID works only in a development build; Expo Go falls back to the passcode. | Build with Xcode (free, re-install every 7 days) or the $99/yr Apple programme |
 | G10 | Google's remaining-quota counter dropped by 2 for one reset email. | Google's own counting; the app already uses the lower of its own count and Google's |
 
 ## Fixed in this pass

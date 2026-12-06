@@ -68,7 +68,6 @@ Spec: `JOB_MAILER_BUILD_PROMPT.md` (§15 build order, §0.1 workflow).
 - **Feature 21 E2E (in-memory DB, real server on :4100):** 38/38 curl checks: register, duplicate, weak password, /me, rename, no/bad/expired token, refresh rotation, reuse → family revoked, wrong-password countdown, logout, second device unaffected, forgot (relay off → 503), change-password ends old tokens, login history, logout-all, delete account. App client (real `client.ts`, keychain stubbed): 9/9 — 3 parallel requests with an expired token make exactly 1 refresh call; a refused refresh wipes the tokens and signals the login screen.
 
 - Mobile uses **Expo SDK 58** (expo 58.1.0, React Native 0.88). `create-expo-app`'s default template moved to SDK 58, which Expo's SDK 58 post tied to the App Store Expo Go release. Check Expo Go → Settings shows SDK 58.
-- **Face ID in Expo Go:** the SDK 58 docs say Face ID is not available to projects running in Expo Go on iOS; `authenticateAsync` falls back to the device passcode there. The lock screen works (passcode); real Face ID needs a development build.
 
 ## Local live checks (real backend on this Mac + in-memory MongoDB, no Atlas)
 
@@ -98,7 +97,6 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 2 | Email + password login, hashed password | ✅ | argon2id (`$argon2id$` asserted in `users.test.ts`); live login 200 |
 | 3 | JWT access + rotating refresh tokens, logout | ✅ | `auth.test.ts` rotation/reuse/logout; live curl rotate 200, reuse → `TOKEN_REUSED` |
 | 4 | Tokens in Keychain (SecureStore) | ✅ | `mobile/src/lib/secureStore.ts` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), used by `api/client.ts` |
-| 5 | Face ID / passcode app lock | 🟡 | `lib/lock.tsx` (cold start + > 60 s background, setting in SecureStore), `app/lock.tsx`. In Expo Go iOS uses the passcode (Expo docs); needs an on-device check |
 | 6 | 5 wrong passwords → 15-minute lock | ✅ | `auth.test.ts`; live curl attemptsLeft 4→1 then 423 `ACCOUNT_LOCKED` |
 | 7 | Change password → logout on all devices | ✅ | `auth.test.ts`; live curl 204 then old token 401 |
 | 8 | "Sign out of all devices" button + `npm run logout-all` | ✅ | `app/security.tsx`; `scripts/logout-all.ts`; live curl logout-all 204 |
@@ -133,3 +131,5 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 36 | Unit + integration tests | ✅ | 85 tests, 92.72 % lines |
 | 37 | README with setup, deploy, Apps Script, secrets backup | ✅ | `README.md` |
 - **Feature 28 (2026-12-06):** Render service `Mailzen` (Free, Singapore, root `backend`) deployed from `main` at 5139152 and live at https://mailzen-hed2.onrender.com. Mobile `.env` points there. User signed up on the iPhone, connected Gmail and received the test mail with the PDF. Remaining for the user: set `ALLOW_REGISTRATION=false` on Render, UptimeRobot ping on `/health`, back up the production secrets.
+
+- **Feature 29 (2026-12-07):** Face ID / app lock removed on request (screen, provider, setting, `expo-local-authentication`). The app opens straight after sign-in.

@@ -21,7 +21,7 @@ throwaway local one, because the Atlas login fails (see G1). Result: **44 / 44 p
 
 Also verified earlier: the password reset email arrived (live), the app's axios client (one shared refresh for
 parallel expired-token requests, network retry, session end → login screen), and all zod form rules.
-Automated: backend 104 tests (93% lines), mobile typecheck + lint + iOS bundle + expo-doctor 20/20.
+Automated: backend 110 tests (93.6% lines), mobile typecheck + lint + iOS bundle + expo-doctor 20/20.
 
 ## Gaps
 
@@ -30,7 +30,7 @@ Automated: backend 104 tests (93% lines), mobile typecheck + lint + iOS bundle +
 | # | Gap | Impact | Fix |
 |---|---|---|---|
 | G1 | ✅ **Fixed 2026-11-29** (whole-app live E2E 44/44 on Atlas). Was: **Atlas rejects the login** in `MONGODB_URI` (`bad auth`). The URI also had the key pasted twice (`MONGODB_URI=MONGODB_URI=…`) and pointed at another project's database (`api_monitor`); both fixed in `backend/.env`, now `mailzen_dev`. | Backend cannot start against Atlas; nothing is saved for real | Atlas → **Database Access** → edit the user → set a new password (or add a user for this app) → put it in `MONGODB_URI`. Atlas → **Network Access** → allow `0.0.0.0/0` for Render |
-| G2 | **Backend not deployed.** The app points at the laptop (`192.168.1.6:4000`). | Works only on the same Wi-Fi with the Mac on | Deploy to Render (README §3), then set `EXPO_PUBLIC_API_URL` to the Render URL |
+| G2 | ✅ **Fixed 2026-12-06** (Render deploy live at `https://mailzen-hed2.onrender.com`, `mobile/.env` points to it; a real test mail with the PDF arrived from the phone). Was: **Backend not deployed.** The app pointed at the laptop (`192.168.1.6:4000`). | Works only on the same Wi-Fi with the Mac on | Deploy to Render (README §3), then set `EXPO_PUBLIC_API_URL` to the Render URL |
 | G3 | **The app UI has not been tried on an iPhone in testing.** There is no iOS Simulator here (Xcode is not installed) and Expo Go on a phone can't be driven from this Mac. Everything below the UI is tested. | Layout or interaction bugs would not be caught | Open it in Expo Go and walk the screens once; or install Xcode so the Simulator can be used for checks |
 
 ### Should fix
@@ -40,7 +40,7 @@ Automated: backend 104 tests (93% lines), mobile typecheck + lint + iOS bundle +
 | G4 | **Sign-up is open** (`ALLOW_REGISTRATION=true`) and **reset emails come from your Gmail**. | Anyone with the Render URL can make accounts, upload PDFs to your Cloudinary and trigger reset mails that count against your 100/day | If the app is just for you: create your account, then set `ALLOW_REGISTRATION=false` on Render |
 | G5 | **Mail worker runs inside the web process.** Render free sleeps after 15 min idle. | Queued mails wait until the server wakes | UptimeRobot `/health` every 5 min (README) keeps it awake |
 | G6 | **No monitoring yet:** `SENTRY_DSN` empty, UptimeRobot not set up. | Errors and downtime go unnoticed | Create both (free) and add the DSN |
-| G7 | **CI result unknown.** The repo is private, so the Actions result could not be read from here. | A broken build could go unnoticed | Check GitHub → Actions once |
+| G7 | **CI result unknown.** CI is green (last checked before the first deploy). The repo is public. | A broken build could go unnoticed | Check GitHub → Actions once |
 
 ### Nice to have
 

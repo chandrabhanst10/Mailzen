@@ -121,6 +121,7 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 25 | Double-send protection (idempotency key) | ✅ | `sends.test.ts` (same id → 200, one mail); one `clientRequestId` per Preview screen |
 | 26 | Warning when the same HR email was used before | ✅ | `sends.test.ts` duplicate; "Already emailed this address" banner + "Send anyway" |
 | 27 | Daily limit of 100 (uses Google's real remaining quota) | ✅ | `sends.test.ts` (local 100 and Google's lower quota); live quota 200 |
+| 28 | Live deploy on Render; phone → live server → real test mail with PDF (user-confirmed) | ✅ | see git log | v1.0.0 | `/health` 200, 401/400 smoke checks, production DB `mailzen` created; test mail arrived |
 | 28 | "Server is waking up…" banner | ✅ | `api/client.ts` (> 3 s → banner, 60 s timeout, one retry), `GlobalBanners.tsx` |
 | 29 | Offline banner; Send disabled | ✅ | NetInfo `useIsOffline`; every send/save button disabled offline |
 | 30 | Permanent report: email, company, designation, IST time, status | ✅ | no delete route for sends; `report.test.ts`; IST formatting in `lib/format.ts`, IST boundary tests |
@@ -131,3 +132,4 @@ Legend: ✅ done and verified · 🟡 built and covered by automated tests, live
 | 35 | GitHub Actions CI | 🟡 | `.github/workflows/ci.yml` (backend + mobile). Repo pushed 2026-11-29; check the first Actions run on GitHub |
 | 36 | Unit + integration tests | ✅ | 85 tests, 92.72 % lines |
 | 37 | README with setup, deploy, Apps Script, secrets backup | ✅ | `README.md` |
+- **Feature 28 (2026-12-06):** Render service `Mailzen` (Free, Singapore, root `backend`) deployed from `main` at 5139152 and live at https://mailzen-hed2.onrender.com. Mobile `.env` points there. User signed up on the iPhone, connected Gmail and received the test mail with the PDF. Remaining for the user: set `ALLOW_REGISTRATION=false` on Render, UptimeRobot ping on `/health`, back up the production secrets.

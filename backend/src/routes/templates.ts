@@ -36,6 +36,10 @@ const templateNotFound = (): AppError =>
 const templateExists = (): AppError =>
   new AppError(409, 'TEMPLATE_EXISTS', 'This designation already has a template.');
 
+export function resumeSummary(r: ResumeFile | null): { fileName: string; bytes: number } | null {
+  return r ? { fileName: r.fileName, bytes: r.bytes } : null;
+}
+
 /** Keeps a display-safe file name ending in .pdf. */
 export function cleanFileName(original: string): string {
   const cleaned = basename(original)
@@ -94,7 +98,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
         designationId: t.designationId.toHexString(),
         designationName: names.get(t.designationId.toHexString()) ?? '',
         subject: t.subject,
-        resume: { fileName: t.resume.fileName, bytes: t.resume.bytes },
+        resume: resumeSummary(t.resume),
       }))
       .sort((a, b) => a.designationName.localeCompare(b.designationName));
     res.json(items);
@@ -112,11 +116,13 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
       designationName: d?.name ?? '',
       subject: t.subject,
       body: t.body,
-      resume: {
-        fileName: t.resume.fileName,
-        bytes: t.resume.bytes,
-        uploadedAt: t.resume.uploadedAt.toISOString(),
-      },
+      resume: t.resume
+        ? {
+            fileName: t.resume.fileName,
+            bytes: t.resume.bytes,
+            uploadedAt: t.resume.uploadedAt.toISOString(),
+          }
+        : null,
       createdAt: t.createdAt.toISOString(),
       updatedAt: t.updatedAt.toISOString(),
     });
@@ -128,9 +134,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
     const designation = await findDesignation(userId, input.designationId);
     if (await Template.exists({ userId, designationId: designation._id })) throw templateExists();
     const file = uploadedFile(req);
-    if (!file) throw new AppError(400, 'RESUME_REQUIRED', 'Attach a resume PDF.');
-
-    const resume = await storeResume(storage, file);
+    const resume = file ? await storeResume(storage, file) : null;
     try {
       const t = await Template.create({
         userId,
@@ -145,10 +149,10 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
         designationName: designation.name,
         subject: t.subject,
         body: t.body,
-        resume: { fileName: resume.fileName, bytes: resume.bytes },
+        resume: resumeSummary(resume),
       });
     } catch (err: unknown) {
-      await deleteQuietly(storage, resume.publicId);
+      if (resume) await deleteQuietly(storage, resume.publicId);
       if (isDuplicateKeyError(err)) throw templateExists();
       throw err;
     }
@@ -173,7 +177,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
     if (input.body !== undefined) t.body = input.body;
 
     const file = uploadedFile(req);
-    const oldPublicId = t.resume.publicId;
+    const oldPublicId = t.resume?.publicId;
     let newResume: ResumeFile | undefined;
     if (file) {
       newResume = await storeResume(storage, file);
@@ -187,7 +191,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
       throw err;
     }
     // Only after the new file is saved: remove the old one.
-    if (newResume) await deleteQuietly(storage, oldPublicId);
+    if (newResume && oldPublicId) await deleteQuietly(storage, oldPublicId);
 
     res.json({
       id: t.id,
@@ -195,7 +199,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
       designationName: designation?.name ?? '',
       subject: t.subject,
       body: t.body,
-      resume: { fileName: t.resume.fileName, bytes: t.resume.bytes },
+      resume: resumeSummary(t.resume),
     });
   });
 
@@ -211,7 +215,7 @@ export function templatesRouter(storage: ResumeStorage, quotaDeps: QuotaDeps): R
     const userId = currentUser(res)._id;
     const t = await Template.findOneAndDelete({ _id: id, userId });
     if (!t) throw templateNotFound();
-    await deleteQuietly(storage, t.resume.publicId);
+    if (t.resume) await deleteQuietly(storage, t.resume.publicId);
     res.status(204).end();
   });
 

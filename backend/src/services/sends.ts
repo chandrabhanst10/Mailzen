@@ -56,6 +56,10 @@ export async function buildDraft(
       { placeholders: leftover },
     );
   }
+  const resume = template.resume ?? user.resume;
+  if (!resume) {
+    throw new AppError(409, 'NO_RESUME', 'Upload your resume first (Settings → Resume).');
+  }
   return {
     to: input.hrEmail.trim().toLowerCase(),
     from: mc.senderEmail,
@@ -66,9 +70,9 @@ export async function buildDraft(
     templateId: template._id,
     subject,
     body,
-    resumePublicId: template.resume.publicId,
-    resumeFileName: template.resume.fileName,
-    resumeBytes: template.resume.bytes,
+    resumePublicId: resume.publicId,
+    resumeFileName: resume.fileName,
+    resumeBytes: resume.bytes,
   };
 }
 

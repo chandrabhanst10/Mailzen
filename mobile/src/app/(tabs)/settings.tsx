@@ -11,7 +11,13 @@ import { Screen } from '@/components/Screen';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
-import { useDesignations, useMailConnection, useMe, useTemplates } from '@/api/hooks';
+import {
+  useDefaultResume,
+  useDesignations,
+  useMailConnection,
+  useMe,
+  useTemplates,
+} from '@/api/hooks';
 import { errorMessage } from '@/api/errors';
 import { Banner } from '@/components/Banner';
 import { useAuth } from '@/lib/auth';
@@ -27,6 +33,7 @@ export default function SettingsScreen() {
   const connection = useMailConnection();
   const designations = useDesignations();
   const templates = useTemplates();
+  const resume = useDefaultResume();
   const [signingOut, setSigningOut] = useState(false);
 
   const connected = connection.data?.connected === true;
@@ -127,6 +134,13 @@ export default function SettingsScreen() {
       <View>
         <SectionHeader title="Content" />
         <Card>
+          <ListRow
+            title="Resume"
+            subtitle="PDF attached to every email"
+            value={resume.data ? (resume.data.resume ? 'Uploaded' : 'Missing') : undefined}
+            chevron
+            onPress={() => router.push('/resume')}
+          />
           <ListRow
             title="Designations"
             value={designations.data ? String(designations.data.length) : undefined}

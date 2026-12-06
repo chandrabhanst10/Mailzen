@@ -97,7 +97,7 @@ function Editor({
     unknown,
     TemplateForm
   >({
-    resolver: zodResolver(templateSchema(isNew)),
+    resolver: zodResolver(templateSchema()),
     defaultValues: {
       designationId: template?.designationId ?? initialDesignationId,
       subject: template?.subject ?? '',
@@ -213,8 +213,8 @@ function Editor({
     });
   };
 
-  const resumeName = picked?.name ?? template?.resume.fileName;
-  const resumeBytes = picked?.size ?? template?.resume.bytes ?? 0;
+  const resumeName = picked?.name ?? template?.resume?.fileName;
+  const resumeBytes = picked?.size ?? template?.resume?.bytes ?? 0;
 
   return (
     <Screen
@@ -295,7 +295,7 @@ function Editor({
 
       <View style={styles.resume}>
         <AppText weight="semibold" size={13} color={colors.label}>
-          Resume
+          Resume (optional)
         </AppText>
         {resumeName ? (
           <PdfFileCard
@@ -338,7 +338,7 @@ function Editor({
           </AppText>
         ) : null}
         <AppText size={12} color={colors.textMuted}>
-          PDF only, up to 5 MB. Replacing deletes the old file.
+          Leave empty to attach the resume from Settings → Resume. PDF only, up to 5 MB.
         </AppText>
       </View>
 

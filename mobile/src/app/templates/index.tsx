@@ -75,7 +75,7 @@ export default function TemplatesScreen() {
             No templates yet
           </AppText>
           <AppText size={14} color={colors.textSecondary} style={styles.center}>
-            A template holds the subject, body and resume for one designation.
+            A template holds the subject and body for one designation. Your resume comes from Settings.
           </AppText>
         </Card>
       ) : null}
@@ -99,7 +99,13 @@ export default function TemplatesScreen() {
                 </View>
                 <Icon name="chevron-right" size={18} color={colors.chevron} />
               </View>
-              <PdfFileCard compact fileName={t.resume.fileName} bytes={t.resume.bytes} />
+              {t.resume ? (
+                <PdfFileCard compact fileName={t.resume.fileName} bytes={t.resume.bytes} />
+              ) : (
+                <AppText size={13} color={colors.textMuted}>
+                  Uses your Settings resume
+                </AppText>
+              )}
             </Card>
           )}
         </Pressable>

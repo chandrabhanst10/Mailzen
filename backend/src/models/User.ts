@@ -1,4 +1,5 @@
 import { Schema, model, type HydratedDocument } from 'mongoose';
+import type { ResumeFile } from './Template.js';
 
 export interface MailConnection {
   scriptUrlEnc: string;
@@ -22,6 +23,8 @@ export interface UserAttrs {
   failedLoginCount: number;
   lockUntil: Date | null;
   mailConnection: MailConnection | null;
+  /** The default resume PDF attached to every mail (a template may override it). */
+  resume: ResumeFile | null;
   passwordReset: PasswordResetState | null;
   tokenVersion: number;
   createdAt: Date;
@@ -36,6 +39,16 @@ const mailConnectionSchema = new Schema<MailConnection>(
     secretEnc: { type: String, required: true },
     senderEmail: { type: String, required: true },
     connectedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+const userResumeSchema = new Schema<ResumeFile>(
+  {
+    publicId: { type: String, required: true },
+    fileName: { type: String, required: true },
+    bytes: { type: Number, required: true },
+    uploadedAt: { type: Date, required: true },
   },
   { _id: false },
 );
@@ -59,6 +72,7 @@ const userSchema = new Schema<UserAttrs>(
     failedLoginCount: { type: Number, default: 0 },
     lockUntil: { type: Date, default: null },
     mailConnection: { type: mailConnectionSchema, default: null },
+    resume: { type: userResumeSchema, default: null },
     passwordReset: { type: passwordResetSchema, default: null },
     tokenVersion: { type: Number, default: 0 },
   },

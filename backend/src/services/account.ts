@@ -62,13 +62,18 @@ const emailTaken = () =>
 
 /** Deletes the account and everything it owns, including stored resume files. */
 export async function deleteAccount(userId: Types.ObjectId, storage: ResumeStorage): Promise<void> {
-  const templates = await Template.find({ userId }, { resume: 1 });
-  for (const t of templates) {
+  const [templates, owner] = await Promise.all([
+    Template.find({ userId }, { resume: 1 }),
+    User.findById(userId, { resume: 1 }),
+  ]);
+  const publicIds = [...templates.map((t) => t.resume?.publicId), owner?.resume?.publicId];
+  for (const publicId of publicIds) {
+    if (!publicId) continue;
     try {
-      await storage.delete(t.resume.publicId);
+      await storage.delete(publicId);
     } catch (err: unknown) {
       // The account is still deleted; an orphaned private file is harmless and logged.
-      logger.warn({ err, publicId: t.resume.publicId }, 'could not delete resume file');
+      logger.warn({ err, publicId }, 'could not delete resume file');
     }
   }
   await Promise.all([

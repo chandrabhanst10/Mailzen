@@ -37,15 +37,21 @@ export const templateSummary = z.object({
   designationId: z.string(),
   designationName: z.string(),
   subject: z.string(),
-  resume: resumeSummary,
+  /** null: the account's default resume (Settings) is used. */
+  resume: resumeSummary.nullable(),
 });
 export const templates = z.array(templateSummary);
 
 export const template = templateSummary.extend({
   body: z.string(),
-  resume: resumeSummary.extend({ uploadedAt: z.string().optional() }),
+  resume: resumeSummary.extend({ uploadedAt: z.string().optional() }).nullable(),
 });
 export type Template = z.infer<typeof template>;
+
+export const defaultResume = z.object({
+  resume: resumeSummary.extend({ uploadedAt: z.string() }).nullable(),
+});
+export type DefaultResume = z.infer<typeof defaultResume>;
 
 export const preview = z.object({
   to: z.string(),

@@ -66,7 +66,10 @@ components:
         designationId: { type: string }
         designationName: { type: string }
         subject: { type: string }
-        resume: { $ref: '#/components/schemas/ResumeSummary' }
+        resume:
+          nullable: true
+          description: 'Optional override; null means the account default resume is used'
+          allOf: [{ $ref: '#/components/schemas/ResumeSummary' }]
     Template:
       allOf:
         - $ref: '#/components/schemas/TemplateSummary'
@@ -564,6 +567,34 @@ paths:
             content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
           }
 
+  /v1/resume:
+    get:
+      summary: The account's default resume (null when none is uploaded)
+      responses:
+        '200': { description: OK }
+    put:
+      summary: Upload or replace the default resume PDF (attached to every mail unless a template overrides it)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [resume]
+              properties:
+                resume:
+                  {
+                    type: string,
+                    format: binary,
+                    description: 'PDF, at most 5 MB, passes the safety check',
+                  }
+      responses:
+        '200': { description: Saved }
+        '400': { description: 'RESUME_REQUIRED or RESUME_INVALID' }
+    delete:
+      summary: Remove the default resume and its stored file
+      responses:
+        '204': { description: Removed }
   /v1/templates:
     get:
       summary: All templates
@@ -594,7 +625,7 @@ paths:
           }
         '400':
           {
-            description: 'RESUME_REQUIRED, RESUME_INVALID or VALIDATION_ERROR',
+            description: 'RESUME_INVALID or VALIDATION_ERROR',
             content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
           }
         '404':

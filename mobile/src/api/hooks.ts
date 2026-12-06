@@ -18,6 +18,7 @@ export const keys = {
   sendsAll: ['sends'] as const,
   loginHistory: ['login-history'] as const,
   me: ['me'] as const,
+  resume: ['resume'] as const,
 };
 
 // ---------- reads ----------
@@ -44,6 +45,12 @@ export const useDesignations = () =>
   useQuery({
     queryKey: keys.designations,
     queryFn: () => apiRequest('/v1/designations', { schema: s.designations }),
+  });
+
+export const useDefaultResume = () =>
+  useQuery({
+    queryKey: keys.resume,
+    queryFn: () => apiRequest('/v1/resume', { schema: s.defaultResume }),
   });
 
 export const useTemplates = () =>
@@ -203,6 +210,28 @@ export function useSaveTemplate() {
           }),
     onSuccess: (_data, v) =>
       invalidate(keys.templates, keys.designations, ...(v.id ? [keys.template(v.id)] : [])),
+  });
+}
+
+export function useUploadDefaultResume() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (file: { uri: string; name: string }) => {
+      const form = new FormData();
+      // React Native's FormData accepts a { uri, name, type } file descriptor.
+      const part = { uri: file.uri, name: file.name, type: 'application/pdf' };
+      form.append('resume', part as unknown as Blob);
+      return apiRequest('/v1/resume', { method: 'PUT', body: { form }, schema: s.defaultResume });
+    },
+    onSuccess: () => invalidate(keys.resume),
+  });
+}
+
+export function useDeleteDefaultResume() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () => apiRequest('/v1/resume', { method: 'DELETE' }),
+    onSuccess: () => invalidate(keys.resume),
   });
 }
 

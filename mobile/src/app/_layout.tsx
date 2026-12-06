@@ -62,6 +62,7 @@ function RootNavigator() {
         <Stack.Screen name="mail-connection" />
         <Stack.Screen name="security" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="resume" />
       </Stack.Protected>
     </Stack>
   );

@@ -153,8 +153,8 @@ const onlyCompanyError = {
   error: 'Only {{company}} can be used. Remove other {{...}} placeholders.',
 };
 
-/** New templates need a resume; when editing, keeping the current one is fine. */
-export const templateSchema = (isNew: boolean) =>
+/** A template's resume is optional: without one, the Settings resume is attached. */
+export const templateSchema = () =>
   z
     .object({
       designationId: requiredChoice('Choose a designation.'),
@@ -172,10 +172,6 @@ export const templateSchema = (isNew: boolean) =>
         })
         .refine(onlyCompanyToken, onlyCompanyError),
       resume: pickedPdf.nullable(),
-    })
-    .refine((v) => !isNew || v.resume !== null, {
-      path: ['resume'],
-      error: 'Attach your resume PDF.',
     });
 export type TemplateFormInput = z.input<ReturnType<typeof templateSchema>>;
 export type TemplateForm = z.output<ReturnType<typeof templateSchema>>;

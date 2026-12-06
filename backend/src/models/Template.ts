@@ -12,7 +12,8 @@ export interface TemplateAttrs {
   designationId: Types.ObjectId;
   subject: string;
   body: string;
-  resume: ResumeFile;
+  /** Optional override; without it the account's default resume is attached. */
+  resume: ResumeFile | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,7 +34,7 @@ const templateSchema = new Schema<TemplateAttrs>(
     designationId: { type: Schema.Types.ObjectId, ref: 'Designation', required: true },
     subject: { type: String, required: true, minlength: 1, maxlength: 200 },
     body: { type: String, required: true, minlength: 1, maxlength: 5000 },
-    resume: { type: resumeSchema, required: true },
+    resume: { type: resumeSchema, default: null },
   },
   { timestamps: true },
 );

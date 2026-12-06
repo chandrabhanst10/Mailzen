@@ -224,7 +224,17 @@ export default function SendScreen() {
           <AppText weight="semibold" size={15}>
             {template.subject}
           </AppText>
-          <PdfFileCard compact fileName={template.resume.fileName} bytes={template.resume.bytes} />
+          {template.resume ? (
+            <PdfFileCard
+              compact
+              fileName={template.resume.fileName}
+              bytes={template.resume.bytes}
+            />
+          ) : (
+            <AppText size={13} color={colors.textMuted}>
+              Uses your Settings resume
+            </AppText>
+          )}
         </Card>
       ) : null}
     </Screen>

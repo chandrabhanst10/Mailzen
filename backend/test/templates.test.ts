@@ -71,7 +71,6 @@ describe('templates', () => {
         .field('subject', 'S')
         .field('body', 'B');
 
-    expect(errCode(await post())).toBe('RESUME_REQUIRED');
     const bad = await post().attach('resume', await makeJavaScriptPdf(), {
       filename: 'x.pdf',
       contentType: 'application/pdf',
@@ -128,7 +127,7 @@ describe('templates', () => {
         contentType: 'application/pdf',
       });
     const id = str(created.body, 'id');
-    const oldPublicId = (await Template.findById(id))?.resume.publicId;
+    const oldPublicId = (await Template.findById(id))?.resume?.publicId;
 
     const updated = await request(app)
       .patch(`/v1/templates/${id}`)

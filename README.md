@@ -16,11 +16,10 @@ Enter an HR email, a company name and a designation. The app picks that designat
 | 1 | Login | Email + password. Shows attempts left, then "Locked until HH:MM" after 5 wrong passwords. Links to sign-up and forgot password |
 | 1a | Create account | Name, email, password + confirm. Signs you in straight away |
 | 1b | Forgot password | Emails a 6-digit code (15 min), then set a new password |
-| 2 | App lock | Face ID / passcode on cold start and after 60 s in the background |
 | 3 | Send | Today's limit, HR email, company, designation (only those with a template), auto-selected template |
 | 4 | Preview | To / From / Subject / body with `{{company}}` filled in, resume chip, duplicate warning |
 | 5 | Sent report | Search, stats (total, today, failed), filters, retry for failed mails, live status polling |
-| 6 | Settings | Mail sending status, content counts, Face ID lock switch, sign out |
+| 6 | Settings | Mail sending status, content counts, resume, sign out |
 | 7 | Mail connection | Connect & test the Apps Script relay, setup steps, disconnect |
 | 8 | Designations | Add, rename, delete (blocked while a template exists) |
 | 9 | Email templates | One card per template |
@@ -132,10 +131,6 @@ eas update --branch production --message "v1"
 ```
 
 Open the update in Expo Go: open the project on expo.dev → **Updates**, select the update and scan its QR code. Or open it from Expo Go's project list while signed in. Set `EXPO_PUBLIC_API_URL` to the Render URL before you publish. Expo's SDK 58 docs say Expo Go can load published updates that use only Expo Go-compatible libraries, which is all this app uses. Run `eas update` again after each change.
-
-### Face ID in Expo Go
-
-Expo's SDK 58 docs say Face ID is not available to projects running inside Expo Go on iOS. There, the lock screen uses the **device passcode**, and both buttons show the passcode prompt. Real Face ID needs a development build. The `faceIDPermission` text is already set in `app.json` for that.
 
 ## 5. Checks to do once
 
